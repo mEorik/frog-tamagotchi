@@ -182,6 +182,34 @@
   .opt b { font-size: 14px; display: block; }
   .opt i { font-size: 11px; color: var(--hint); }
   .opt p { font-size: 12px; line-height: 1.35; margin-top: 4px; }
+
+  /* ---------- Мини-игра «Охота» ---------- */
+  .hunt-btn { position: absolute; top: 10px; left: 10px; z-index: 3; border: 0; height: 36px; padding: 0 12px; border-radius: 99px;
+    background: rgba(255,255,255,.93); color: #1d2b1a; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(0,0,0,.14); }
+  .hunt-btn:active { transform: scale(.95); }
+  .hunt-btn.off { opacity: .65; }
+  .hunt-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5f3d; box-shadow: 0 0 0 3px rgba(255,95,61,.25); }
+  .game { position: fixed; inset: 0; z-index: 20; display: none; background: #bfe6ff; touch-action: none; overflow: hidden; }
+  .game.open { display: block; }
+  .game canvas { position: absolute; inset: 0; display: block; touch-action: none; }
+  .g-hud { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+  .g-pill { background: rgba(255,255,255,.92); color: #1d2b1a; border-radius: 12px; height: 38px; padding: 0 12px; display: flex; align-items: center; gap: 6px;
+    font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .g-pill.low { color: #e0412b; animation: pulse .5s infinite; }
+  .g-x { margin-left: auto; pointer-events: auto; width: 38px; height: 38px; border: 0; border-radius: 12px; background: rgba(255,255,255,.92); color: #1d2b1a;
+    font-size: 16px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .g-panel { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(88%, 340px); background: #fff; color: #1d2b1a;
+    border-radius: 22px; padding: 18px 16px 16px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.25); display: grid; gap: 10px; }
+  .g-panel[hidden] { display: none; }
+  .g-panel h2 { font-size: 21px; }
+  .g-panel p { font-size: 14px; line-height: 1.4; }
+  .g-panel .g-note { color: #6b7b8c; font-size: 13px; }
+  .g-panel .g-best { color: #d4651a; font-weight: 800; font-size: 16px; }
+  .g-chips { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+  .g-chips span { background: #eef6ea; border-radius: 99px; padding: 5px 10px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
+  .g-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .wide-btn.alt { background: #e3ebe0; color: #1d2b1a; }
 </style>
 </head>
 <body>
@@ -216,6 +244,7 @@
     <svg id="frog" viewBox="0 0 200 190" xmlns="http://www.w3.org/2000/svg"></svg>
     <div class="flash" id="flash"></div>
     <div class="speech" id="speech">Ква!</div>
+    <button class="hunt-btn" id="btnHunt"><span id="huntIco">🦟</span>Охота<span class="hunt-dot" id="huntDot"></span></button>
   </section>
 
   <section class="actions">
@@ -230,6 +259,16 @@
     <div class="sheet-body" id="sheetBody"></div>
     <div class="sheet-foot" id="sheetFoot"></div>
   </div>
+</div>
+
+<div class="game" id="game">
+  <canvas id="gCanvas"></canvas>
+  <div class="g-hud">
+    <div class="g-pill" id="gTimePill">⏱ <span id="gTime">30</span></div>
+    <div class="g-pill">🦟 <span id="gScore">0</span></div>
+    <button class="g-x" id="gClose">✕</button>
+  </div>
+  <div class="g-panel" id="gPanel"></div>
 </div>
 
 <script>
@@ -254,6 +293,16 @@
     price: { water: 3, land: 5 },   // водоросли / мухи
     stageBonus: 15,        // награда за новую стадию
     speciesBonus: 30,      // награда за выбор вида
+    // Мини-игра «Охота на комаров»
+    game: {
+      seconds: 30,
+      cooldownMin: 30,     // награда — не чаще раза в 30 минут, остальное время — тренировка
+      maxCoins: 8,         // 1 монетка за 2 очка
+      maxXp: 20,           // 1 опыт за очко
+      maxHunger: 15,       // пойманные комары немного кормят
+      joy: 20, joyTraining: 8,
+      tongueSpeed: 1600,   // пикс/с, у квакши вдвое быстрее
+    },
   };
   const KEY = 'frog-tamagotchi-v1';
   // Сервер рейтинга (Cloudflare Worker, папка frog-leaderboard). Пустая строка — рейтинг выключен.
@@ -348,6 +397,7 @@
   if (typeof state.coins !== 'number') state.coins = CFG.startCoins;          // сохранение до монеток
   if (DEBUG && params.get('coins')) state.coins = Number(params.get('coins')) || 0;   // ?coins=100 — для тестов
   if (DEBUG && params.get('xp')) state.xp = Number(params.get('xp')) || 0;            // ?xp=750 — для тестов
+  if (DEBUG && params.get('hunt')) state.huntAt = 0;                                   // ?hunt=1 — сбросить ожидание награды за охоту
   const localSavedAt = state.last;
 
   const mod = k => (state.species && SPECIES[state.species].mods[k]) || 1;
@@ -697,6 +747,9 @@
     $('status').textContent = st.name + ' · ' + statusText(m, st);
     const days = Math.floor((Date.now() - state.born) / 864e5 * SPEED);
     $('age').innerHTML = `${days}<br>${plural(days, 'день', 'дня', 'дней')}`;
+    $('btnHunt').classList.toggle('off', !!st.water);
+    $('huntIco').textContent = st.water ? '🔒' : '🦟';
+    $('huntDot').style.display = !st.water && huntReady() ? '' : 'none';
   }
 
   // ================= Анимация =================
@@ -944,6 +997,296 @@
     checkGrowth();
   }
 
+  // ================= Мини-игра: охота на комаров =================
+  // Води пальцем — жаба бежит за ним; нажатие — выстрел языком в эту точку.
+  const G = { el: $('game'), cv: $('gCanvas'), panel: $('gPanel') };
+  const gctx = G.cv.getContext('2d');
+  const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  const BUGS = {
+    mos:  { e: '🦟', pts: 1, sp: [70, 140],  size: 30 },
+    moth: { e: '🦋', pts: 3, sp: [150, 210], size: 32 },
+    bee:  { e: '🐝', pts: 0, sp: [80, 130],  size: 32 },   // жалит: −3 секунды
+  };
+  let gm = null;   // текущая игра (null — закрыта)
+  const huntCooldownLeft = () => Math.max(0, CFG.game.cooldownMin * 60000 - (Date.now() - (state.huntAt || 0)));
+  function huntReady() { return huntCooldownLeft() === 0; }
+  const dprNow = () => Math.min(2, window.devicePixelRatio || 1);
+
+  function segDist(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
+    return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+  }
+
+  function gSprite(g) {   // своя жаба крупным планом, без листа кувшинки
+    const p = Object.assign({}, LOOKS[stage().id], { scale: 1 });
+    const body = frogSvg(p).svg.replace(PAD, '')
+      .replace('id="mud" opacity="0"', `id="mud" opacity="${((100 - state.clean) / 100 * .95).toFixed(2)}"`);
+    const img = new Image();
+    img.onload = () => { g.img = img; g.spr = null; };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 22 200 166" width="400" height="332">${body}</svg>`);
+  }
+  function gCache(g) {   // фильтры SVG дорогие — рисуем жабу один раз в отдельный холст
+    const c = document.createElement('canvas'), d = dprNow();
+    c.width = Math.round(g.fw * d); c.height = Math.round(g.fh * d);
+    c.getContext('2d').drawImage(g.img, 0, 0, c.width, c.height);
+    g.spr = c;
+  }
+  function gBackground(g) {
+    const d = dprNow(), c = document.createElement('canvas');
+    c.width = g.W * d; c.height = g.H * d;
+    const x = c.getContext('2d'); x.scale(d, d);
+    let gr = x.createLinearGradient(0, 0, 0, g.ground);
+    gr.addColorStop(0, '#8fd0ff'); gr.addColorStop(1, '#e4f6ff');
+    x.fillStyle = gr; x.fillRect(0, 0, g.W, g.ground + 2);
+    x.fillStyle = 'rgba(255,255,255,.85)';
+    [[.22, .2, 1], [.75, .34, .8], [.42, .55, .6]].forEach(([cx, cy, s]) => {
+      const X = cx * g.W, Y = cy * g.ground;
+      [[0, 0, 30], [28, -12, 24], [-26, -5, 20], [52, 2, 18], [-46, 4, 14]].forEach(([dx, dy, r]) => { x.beginPath(); x.arc(X + dx * s, Y + dy * s, r * s, 0, 7); x.fill(); });
+    });
+    gr = x.createLinearGradient(0, g.ground - 12, 0, g.H);
+    gr.addColorStop(0, '#86cc5e'); gr.addColorStop(.3, '#4f9f3c'); gr.addColorStop(1, '#2f6f2a');
+    x.fillStyle = gr; x.beginPath(); x.moveTo(0, g.H);
+    for (let i = 0; i <= 24; i++) x.lineTo(i * g.W / 24, g.ground - 4 - (i % 2) * 7);
+    x.lineTo(g.W, g.H); x.closePath(); x.fill();
+    const r = rand(7); x.strokeStyle = '#3f8a32'; x.lineWidth = 2; x.lineCap = 'round';
+    for (let i = 0; i < g.W / 7; i++) {
+      const bx = i * 7 + r() * 4, by = g.ground + 6 + r() * 20;
+      x.beginPath(); x.moveTo(bx, by); x.lineTo(bx + r() * 6 - 3, by - 8 - r() * 10); x.stroke();
+    }
+    x.font = `46px ${EMOJI_FONT}`; x.textAlign = 'center'; x.textBaseline = 'bottom';
+    x.fillText('🌾', 24, g.ground + 10); x.fillText('🌿', g.W - 26, g.ground + 10); x.fillText('🌾', g.W - 64, g.ground + 14);
+    return c;
+  }
+  function gGeo(g) {
+    const W = G.el.clientWidth, H = G.el.clientHeight, oldW = g.W;
+    g.W = W; g.H = H;
+    g.ground = H - Math.max(54, H * .1);
+    g.fw = Math.min(150, Math.max(96, W * .3)) * (stage().id === 'toadlet' ? .82 : 1);
+    g.fh = g.fw * 166 / 200;
+    g.top = g.ground - g.fh * .93;
+    g.mouthY = g.top + (116 - 22) / 166 * g.fh;
+    g.reach = Math.max(120, (g.mouthY - 64) * .95);
+    g.x = oldW ? g.x / oldW * W : W / 2; g.tx = g.x;
+    const d = dprNow();
+    G.cv.width = W * d; G.cv.height = H * d;
+    G.cv.style.width = W + 'px'; G.cv.style.height = H + 'px';
+    gctx.setTransform(d, 0, 0, d, 0, 0);
+    g.bg = gBackground(g); g.spr = null;
+  }
+  const playTime = g => g.phase === 'play' ? CFG.game.seconds - g.left : 0;
+
+  function gSpawn(g) {
+    const t = playTime(g), r = Math.random();
+    const kind = g.phase === 'play' && t > 4 && r < .16 ? 'bee' : g.phase === 'play' && r > .9 ? 'moth' : 'mos';
+    const B = BUGS[kind], dir = Math.random() < .5 ? 1 : -1;
+    const yMin = 84, yMax = Math.max(yMin + 40, g.mouthY - 90);
+    g.bugs.push({ kind, dir, x: dir > 0 ? -30 : g.W + 30, y0: yMin + Math.random() * (yMax - yMin), y: 0,
+                  sp: B.sp[0] + Math.random() * (B.sp[1] - B.sp[0]), amp: 10 + Math.random() * 35,
+                  f: 1.5 + Math.random() * 2.5, ph: Math.random() * 6, age: 0 });
+  }
+  function gFx(g, text, x, y, color) { g.fx.push({ text, x, y, color, t: 0 }); }
+  function gShoot(g, px, py) {
+    if (g.tongue || g.phase !== 'play') return;
+    let dx = px - g.x, dy = Math.min(-30, py - g.mouthY);
+    const d = Math.hypot(dx, dy);
+    g.tongue = { ux: dx / d, uy: dy / d, len: Math.min(g.reach, d + 40), cur: 0, out: true, hooked: [] };
+  }
+  function gHit(g, b, T) {
+    if (b.kind === 'bee') {
+      b.flee = true; b.sp *= 2.2; T.out = false;
+      g.left = Math.max(0, g.left - 3);
+      gFx(g, '−3 сек 🐝', b.x, b.y, '#e0412b'); haptic.warn();
+      return;
+    }
+    const pts = BUGS[b.kind].pts;
+    b.caught = true; T.hooked.push(b); g.score += pts;
+    gFx(g, '+' + pts, b.x, b.y, pts > 1 ? '#d4651a' : '#2f8a3c'); haptic.tap();
+  }
+
+  function gStep(g, dt) {
+    g.t += dt;
+    const d = g.tx - g.x, mv = 650 * dt;
+    g.x += Math.abs(d) < mv ? d : Math.sign(d) * mv;
+    g.x = Math.max(g.fw / 2, Math.min(g.W - g.fw / 2, g.x));
+    g.hop = Math.abs(d) > 4 ? .15 : Math.max(0, g.hop - dt);
+
+    const t = playTime(g);
+    const maxBugs = g.phase === 'play' ? 4 + Math.floor(t / 6) : 3;
+    g.spawnIn -= dt;
+    if (g.spawnIn <= 0 && g.bugs.filter(b => !b.caught).length < maxBugs) {
+      gSpawn(g);
+      g.spawnIn = g.phase === 'play' ? .9 - Math.min(.45, t * .015) : 1.4;
+    }
+    for (const b of g.bugs) if (!b.caught) {
+      b.age += dt; b.x += b.dir * b.sp * dt;
+      if (b.flee) b.y0 -= 160 * dt;
+      b.y = b.y0 + Math.sin(b.age * b.f + b.ph) * b.amp;
+    }
+    g.bugs = g.bugs.filter(b => b.caught ? !b.gone : b.x > -60 && b.x < g.W + 60 && b.y > -60);
+
+    const T = g.tongue;
+    if (T) {
+      const sp = CFG.game.tongueSpeed / mod('fly'), prev = T.cur;
+      if (T.out) { T.cur += sp * dt; if (T.cur >= T.len) { T.cur = T.len; T.out = false; } }
+      else T.cur -= sp * 1.3 * dt;
+      const c = Math.max(0, T.cur);
+      const ax = g.x + T.ux * prev, ay = g.mouthY + T.uy * prev, bx = g.x + T.ux * c, by = g.mouthY + T.uy * c;
+      if (g.phase === 'play') for (const b of g.bugs) if (!b.caught && !b.flee && segDist(b.x, b.y, ax, ay, bx, by) < 24) gHit(g, b, T);
+      if (T.cur <= 0) { T.hooked.forEach(b => b.gone = true); g.tongue = null; }
+    }
+    g.fx.forEach(f => f.t += dt); g.fx = g.fx.filter(f => f.t < .9);
+
+    if (g.phase === 'play') {
+      g.left -= dt;
+      if (g.left <= 0) { g.left = 0; gEnd(g); }
+      const s = Math.ceil(g.left);
+      if (s !== g.shownT) { g.shownT = s; $('gTime').textContent = s; $('gTimePill').classList.toggle('low', s <= 5 && g.phase === 'play'); }
+      if (g.score !== g.shownS) { g.shownS = g.score; $('gScore').textContent = g.score; }
+    }
+  }
+
+  function gDraw(g) {
+    const c = gctx;
+    c.clearRect(0, 0, g.W, g.H);
+    if (g.bg) c.drawImage(g.bg, 0, 0, g.W, g.H);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#000';   // цветные эмодзи берут прозрачность из fillStyle
+    const emoji = (e, size, x, y, flip) => {
+      c.save(); c.translate(x, y); if (flip) c.scale(-1, 1);
+      c.font = `${size}px ${EMOJI_FONT}`; c.fillText(e, 0, 0); c.restore();
+    };
+    for (const b of g.bugs) if (!b.caught) emoji(BUGS[b.kind].e, BUGS[b.kind].size, b.x, b.y + Math.sin(g.t * 40 + b.ph) * 1.5, b.dir > 0);
+
+    c.fillStyle = 'rgba(0,40,0,.22)';
+    c.beginPath(); c.ellipse(g.x, g.ground - 3, g.fw * .4, 7, 0, 0, 7); c.fill();
+    const hop = g.hop > 0 ? Math.abs(Math.sin(g.t * 16)) * 8 : 0;
+    c.fillStyle = '#000';
+    if (g.img) { if (!g.spr) gCache(g); c.drawImage(g.spr, g.x - g.fw / 2, g.top - hop, g.fw, g.fh); }
+    else emoji('🐸', g.fw * .7, g.x, g.top + g.fh / 2 - hop);
+
+    const T = g.tongue;
+    if (T && T.cur > 0) {
+      const ox = g.x, oy = g.mouthY - hop, bx = ox + T.ux * T.cur, by = oy + T.uy * T.cur;
+      c.strokeStyle = '#e8667f'; c.lineWidth = Math.max(6, g.fw * .055); c.lineCap = 'round';
+      c.beginPath(); c.moveTo(ox, oy); c.lineTo(bx, by); c.stroke();
+      c.fillStyle = '#d94d6a'; c.beginPath(); c.arc(bx, by, c.lineWidth * .9, 0, 7); c.fill();
+      c.fillStyle = '#000';
+      T.hooked.forEach((b, i) => emoji(BUGS[b.kind].e, 24, bx + i * 6, by - 4 - i * 4, false));
+    }
+    c.font = '800 22px -apple-system, "Segoe UI", Roboto, sans-serif'; c.lineWidth = 4; c.lineJoin = 'round';
+    for (const f of g.fx) {
+      c.globalAlpha = 1 - f.t / .9;
+      c.strokeStyle = '#fff'; c.strokeText(f.text, f.x, f.y - f.t * 50);
+      c.fillStyle = f.color; c.fillText(f.text, f.x, f.y - f.t * 50);
+    }
+    c.globalAlpha = 1;
+  }
+
+  function gLoop(g) {   // rAF, а если его нет (фон) — таймер
+    let done = false;
+    const go = () => {
+      if (done) return; done = true;
+      if (gm !== g) return;
+      const now = performance.now(), dt = Math.min(.05, (now - g.last) / 1000);
+      g.last = now;
+      gStep(g, dt); gDraw(g); gLoop(g);
+    };
+    requestAnimationFrame(go); setTimeout(go, 40);
+  }
+
+  const minText = ms => { const m = Math.ceil(ms / 60000); return m + ' ' + plural(m, 'минуту', 'минуты', 'минут'); };
+  function gIntro() {
+    const best = state.bestHunt || 0;
+    G.panel.innerHTML = `
+      <h2>🦟 Охота на комаров</h2>
+      <p>Води пальцем — жаба бежит за ним.<br>Нажми — жаба выстрелит языком.</p>
+      <div class="g-chips"><span>🦟 +1</span><span>🦋 +3</span><span>🐝 −3 сек</span></div>
+      <p class="g-note">${huntReady() ? `Награда: до ${CFG.game.maxCoins} монеток, сытость и опыт` : `Награда будет через ${minText(huntCooldownLeft())} — пока можно потренироваться`}</p>
+      ${best ? `<p class="g-note">Рекорд: ${best}</p>` : ''}
+      <button class="wide-btn" data-act="start">Начать!</button>`;
+    G.panel.hidden = false;
+  }
+  function gStart(g) {
+    Object.assign(g, { phase: 'play', left: CFG.game.seconds, score: 0, spawnIn: .2, tongue: null, fx: [], shownT: null, shownS: null });
+    g.bugs = g.bugs.filter(b => b.kind === 'mos' && !b.caught);
+    G.panel.hidden = true;
+    haptic.tap();
+  }
+  function gEnd(g) {
+    g.phase = 'end';
+    $('gTimePill').classList.remove('low');
+    applyDecay();
+    const rewarded = huntReady() && g.score > 0;
+    const newBest = g.score > (state.bestHunt || 0);
+    if (newBest) state.bestHunt = g.score;
+    const r = { coins: 0, xp: 0, hunger: 0, joy: rewarded ? CFG.game.joy : CFG.game.joyTraining };
+    if (rewarded) {
+      r.coins = Math.min(CFG.game.maxCoins, Math.floor(g.score / 2));
+      r.xp = Math.min(CFG.game.maxXp, g.score);
+      r.hunger = Math.min(CFG.game.maxHunger, g.score);
+      state.huntAt = Date.now();
+    }
+    state.coins += r.coins; addXp(r.xp);
+    state.hunger = clamp(state.hunger + r.hunger);
+    state.joy = clamp(state.joy + r.joy);
+    state.hunts = (state.hunts || 0) + 1;
+    save(true);
+    haptic.ok();
+    const chips = rewarded
+      ? `<div class="g-chips">${r.coins ? `<span><span class="coin"></span>+${r.coins}</span>` : ''}<span>🍽️ +${r.hunger}</span><span>🌱 +${r.xp} опыта</span><span>💚 +${r.joy}</span></div>`
+      : `<p class="g-note">${g.score ? `Это была тренировка: награда будет через ${minText(huntCooldownLeft())}.` : 'Без добычи награды нет.'} 💚 +${r.joy} настроения</p>`;
+    G.panel.innerHTML = `
+      <h2>${g.score ? `Поймано: ${g.score} 🦟` : 'Никого не поймала 😅'}</h2>
+      ${newBest && g.score ? '<p class="g-best">🏅 Новый рекорд!</p>' : `<p class="g-note">Рекорд: ${state.bestHunt || 0}</p>`}
+      ${chips}
+      <div class="g-btns"><button class="wide-btn alt" data-act="home">Домой</button><button class="wide-btn" data-act="start">Ещё раз</button></div>`;
+    G.panel.hidden = false;
+  }
+
+  function openHunt() {
+    if (busy || sheetOpen) return;
+    haptic.tap();
+    if (stage().water) { say('Охотиться смогу жабёнком 🐸', 2200); haptic.warn(); return; }
+    setBusy(true);
+    G.el.classList.add('open');
+    gm = { phase: 'intro', t: 0, left: CFG.game.seconds, score: 0, bugs: [], fx: [], spawnIn: .3, hop: 0, tongue: null, img: null, spr: null, last: performance.now() };
+    gGeo(gm); gSprite(gm);
+    $('gTime').textContent = CFG.game.seconds; $('gScore').textContent = 0;
+    gIntro();
+    gLoop(gm);
+    if (tgAtLeast('6.1')) { tg.BackButton.onClick(closeHunt); tg.BackButton.show(); }
+  }
+  function closeHunt() {
+    if (!gm) return;
+    gm = null;
+    G.el.classList.remove('open');
+    if (tgAtLeast('6.1')) { tg.BackButton.offClick(closeHunt); tg.BackButton.hide(); }
+    setBusy(false);
+    applyDecay(); render(); save(true);
+    checkGrowth();
+  }
+  const gPos = e => { const r = G.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  G.cv.addEventListener('pointerdown', e => {
+    if (!gm) return;
+    e.preventDefault();
+    try { G.cv.setPointerCapture(e.pointerId); } catch (err) {}
+    const p = gPos(e);
+    gm.down = true; gm.tx = p.x;
+    gShoot(gm, p.x, p.y);
+  });
+  G.cv.addEventListener('pointermove', e => { if (gm && gm.down) gm.tx = gPos(e).x; });
+  ['pointerup', 'pointercancel'].forEach(t => G.cv.addEventListener(t, () => { if (gm) gm.down = false; }));
+  G.panel.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b || !gm) return;
+    if (b.dataset.act === 'start') gStart(gm); else closeHunt();
+  });
+  $('gClose').addEventListener('click', closeHunt);
+  window.addEventListener('resize', () => { if (gm) gGeo(gm); });
+  if (DEBUG) window.__hunt = () => gm;   // для локальных тестов
+
   // ================= Шторка: энциклопедия и выбор =================
   let sheetOpen = false, sheetLocked = false;
   function openSheet(title, sub, bodyHtml, footHtml, locked) {
@@ -1067,6 +1410,7 @@
   btnWash.addEventListener('click', wash);
   svg.addEventListener('click', pet);
   $('btnBook').addEventListener('click', openBook);
+  $('btnHunt').addEventListener('click', openHunt);
 
   // ================= Цикл =================
   applyDecay();
