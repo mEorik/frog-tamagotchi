@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Жабагочи</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #eaf7ff);
+    --text: var(--tg-theme-text-color, #1d2b1a);
+    --hint: var(--tg-theme-hint-color, #6b7b8c);
+    --card: var(--tg-theme-secondary-bg-color, #ffffff);
+    --accent: var(--tg-theme-button-color, #3fa34d);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif; }
+
+  #app { height: var(--tg-viewport-stable-height, 100vh); max-width: 520px; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
+
+  header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .name { font-size: 22px; font-weight: 800; letter-spacing: -.3px; }
+  .sub { font-size: 13px; color: var(--hint); margin-top: 2px; }
+  .hright { display: flex; align-items: center; gap: 10px; }
+  .age { font-size: 12px; color: var(--hint); text-align: right; line-height: 1.35; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 12px; border: 0; background: var(--card); font-size: 20px; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+
+  .stats { background: var(--card); border-radius: 16px; padding: 10px 12px; display: grid; gap: 7px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .stat { display: grid; grid-template-columns: 22px 84px 1fr 38px; align-items: center; gap: 8px; font-size: 13px; }
+  .stat .label { color: var(--hint); white-space: nowrap; }
+  .stat .val { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar { height: 12px; border-radius: 99px; background: rgba(127,127,127,.18); overflow: hidden; }
+  .fill { height: 100%; width: 50%; border-radius: inherit; transition: width .6s ease, filter .3s; }
+  .fill.hunger { background: linear-gradient(90deg, #ffb347, #ff8a3d); }
+  .fill.clean  { background: linear-gradient(90deg, #6fd3ff, #3a9bff); }
+  .fill.mood   { background: linear-gradient(90deg, #ff9ac1, #ff5f8f); }
+  .fill.xp     { background: linear-gradient(90deg, #b6e36b, #3fa34d); }
+  .fill.low { animation: pulse 1s infinite; }
+  .fill.ready { animation: pulse .8s infinite; }
+  @keyframes pulse { 50% { filter: brightness(1.35) saturate(1.3); } }
+
+  /* ---------- Сцена ---------- */
+  .scene { --h: 44%; position: relative; flex: 1; min-height: 230px; border-radius: 24px; overflow: hidden;
+    background: linear-gradient(#bfe6ff 0%, #e4f6ff var(--h), #8fdad2 calc(var(--h) + 1%), #3e9e97 100%);
+    box-shadow: inset 0 -20px 40px rgba(0,60,60,.15); }
+  .scene.under { --h: 9%; background: linear-gradient(#bfe6ff 0%, #e4f6ff var(--h), #7fd0c8 calc(var(--h) + 1%), #2f8a86 70%, #23706c 100%); }
+  .scene.under .cloud { display: none; }
+  .cloud { position: absolute; width: 90px; height: 28px; background: #fff; border-radius: 30px; opacity: .85; animation: drift 40s linear infinite; }
+  .cloud::before, .cloud::after { content: ""; position: absolute; background: #fff; border-radius: 50%; }
+  .cloud::before { width: 40px; height: 40px; left: 14px; top: -18px; }
+  .cloud::after  { width: 32px; height: 32px; left: 44px; top: -12px; }
+  .cloud.c1 { top: 12%; }
+  .cloud.c2 { top: 22%; transform: scale(.7); animation-duration: 55s; animation-delay: -25s; }
+  @keyframes drift { from { left: -120px; } to { left: 110%; } }
+  .ripple { position: absolute; border: 2px solid rgba(255,255,255,.55); border-radius: 50%; animation: ripple 4s ease-out infinite; }
+  @keyframes ripple { from { width: 10px; height: 4px; opacity: 1; } to { width: 110px; height: 30px; opacity: 0; margin-left: -50px; margin-top: -13px; } }
+  .scene.under .ripple { display: none; }
+  .reed { position: absolute; bottom: 30%; font-size: 40px; transform-origin: bottom center; animation: sway 4s ease-in-out infinite; }
+  .scene.under .reed { bottom: 2%; opacity: .8; }
+  @keyframes sway { 50% { transform: rotate(6deg); } }
+  .flash { position: absolute; inset: 0; background: radial-gradient(circle, #fff 0%, rgba(255,255,255,.6) 40%, rgba(255,255,255,0) 75%); opacity: 0; pointer-events: none; }
+  .flash.go { animation: flash 1.1s ease-out; }
+  @keyframes flash { 25% { opacity: 1; } 100% { opacity: 0; } }
+
+  #frog { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); width: min(90%, 360px); overflow: visible; cursor: pointer; }
+  #frog.pop { animation: pop .7s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes pop { from { transform: translateX(-50%) scale(.5); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+  #frogBody { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 3s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.025, .985); } }
+  #frogBody.swim { animation: swim 4s ease-in-out infinite; }
+  @keyframes swim { 25% { transform: translate(-10px, -5px); } 50% { transform: translate(4px, -9px); } 75% { transform: translate(10px, 2px); } }
+  #frogBody.egg { animation: none; }
+  .tail { transform-box: fill-box; transform-origin: 0% 50%; animation: tail .45s ease-in-out infinite alternate; }
+  @keyframes tail { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+  .embryo { transform-box: fill-box; transform-origin: center; animation: wig 2.6s ease-in-out infinite; }
+  .embryo.spin { animation: spin .8s ease-in-out; }
+  @keyframes wig { 50% { transform: rotate(14deg); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #frogJump.jump { animation: jump .55s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes jump { 0% { transform: translateY(0); } 35% { transform: translateY(-28px); } 70% { transform: translateY(2px); } 100% { transform: translateY(0); } }
+  .eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
+  #eyeR { animation-delay: .03s; }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+  .washing .eye { animation: none; transform: scaleY(.12); }
+  .pupil { transition: transform .25s ease; }
+  #mouth { transition: d .4s ease; transform-box: fill-box; transform-origin: center; }
+  .chew #mouth { animation: chew .14s 6 alternate; }
+  @keyframes chew { to { transform: scale(.75, .3); } }
+  #mud { transition: opacity 1.6s ease; }
+
+  .speech { position: absolute; top: 7%; left: 50%; transform: translate(-50%, 8px) scale(.9); opacity: 0;
+    background: #fff; color: #1d2b1a; padding: 8px 14px; border-radius: 16px; font-weight: 600; font-size: 15px;
+    white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.12); transition: opacity .25s, transform .25s; pointer-events: none; z-index: 2; }
+  .speech::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -7px;
+    border: 7px solid transparent; border-bottom: 0; border-top-color: #fff; }
+  .speech.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+  .particle { position: absolute; left: 0; top: 0; pointer-events: none; font-size: 26px; line-height: 1; }
+  .bubble { position: absolute; left: 0; top: 0; pointer-events: none; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.95), rgba(190,235,255,.5) 40%, rgba(120,200,255,.25) 70%);
+    border: 1px solid rgba(255,255,255,.8); }
+  .food { position: absolute; left: 0; top: 0; width: 9px; height: 7px; margin: -4px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle at 35% 35%, #c3ec7c, #4f8f23); }
+
+  /* ---------- Кнопки ---------- */
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn { border: 0; border-radius: 18px; height: 64px; color: #fff; font-size: 16px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit;
+    box-shadow: 0 4px 0 rgba(0,0,0,.15); transition: transform .08s, box-shadow .08s, opacity .2s; }
+  .btn .ico { font-size: 26px; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.15); }
+  .btn:disabled, .btn.off { opacity: .5; }
+  .btn.feed { background: linear-gradient(#ffaf4d, #ff8a3d); }
+  .btn.wash { background: linear-gradient(#5cc4ff, #3a8dff); }
+
+  /* ---------- Шторка (энциклопедия / выбор) ---------- */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 10; }
+  .sheet-bg.open { opacity: 1; pointer-events: auto; }
+  .sheet { width: 100%; max-width: 520px; max-height: 88%; background: var(--bg); border-radius: 22px 22px 0 0; display: flex; flex-direction: column;
+    transform: translateY(30px); transition: transform .25s; padding-bottom: env(safe-area-inset-bottom); }
+  .sheet-bg.open .sheet { transform: none; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 8px; }
+  .sheet-head b { font-size: 19px; }
+  .sheet-head p { font-size: 13px; color: var(--hint); margin-top: 2px; }
+  .sheet-close { border: 0; background: rgba(127,127,127,.15); color: var(--text); width: 32px; height: 32px; border-radius: 50%; font-size: 15px; cursor: pointer; }
+  .sheet-body { overflow-y: auto; padding: 6px 14px 14px; display: grid; grid-auto-rows: max-content; gap: 12px; }
+  .sheet-foot { padding: 10px 14px 14px; }
+  .sheet-foot:empty { display: none; }
+  .wide-btn { width: 100%; height: 54px; border: 0; border-radius: 16px; font-size: 16px; font-weight: 700; color: #fff; background: var(--accent); cursor: pointer; font-family: inherit; }
+  .wide-btn:disabled { opacity: .45; }
+
+  .entry { background: var(--card); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .entry img, .ph { display: block; width: 100%; aspect-ratio: 16/10; object-fit: cover; background: #cfe3d4; }
+  .entry.locked img { filter: blur(14px) grayscale(1); }
+  .entry .txt { padding: 10px 12px 12px; }
+  .entry h3 { font-size: 16px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .entry h3 span { font-size: 12px; color: var(--hint); font-weight: 500; }
+  .entry i { font-size: 13px; color: var(--hint); }
+  .entry p { font-size: 14px; line-height: 1.4; margin-top: 6px; }
+  .entry .credit { font-size: 11px; color: var(--hint); margin-top: 8px; }
+  .entry .credit a { color: var(--hint); }
+  .chip { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: rgba(63,163,77,.15); color: #2f8a3c; margin-top: 6px; }
+  .now { background: rgba(255,138,61,.18); color: #d4651a; }
+
+  .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .opt { background: var(--card); border-radius: 16px; overflow: hidden; border: 3px solid transparent; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.06); transition: border-color .15s, transform .15s; }
+  .opt.sel { border-color: var(--accent); transform: scale(1.02); }
+  .opt img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #cfe3d4; }
+  .opt .txt { padding: 8px 10px 10px; }
+  .opt b { font-size: 14px; display: block; }
+  .opt i { font-size: 11px; color: var(--hint); }
+  .opt p { font-size: 12px; line-height: 1.35; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <div class="name" id="name">Квакуша</div>
+      <div class="sub" id="status">Всё хорошо 🙂</div>
+    </div>
+    <div class="hright">
+      <div class="age" id="age"></div>
+      <button class="icon-btn" id="btnBook" title="Энциклопедия">📖</button>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><span>🍽️</span><span class="label">Сытость</span><div class="bar"><div class="fill hunger" id="barHunger"></div></div><span class="val" id="valHunger">0</span></div>
+    <div class="stat"><span>🧼</span><span class="label">Чистота</span><div class="bar"><div class="fill clean" id="barClean"></div></div><span class="val" id="valClean">0</span></div>
+    <div class="stat"><span>💚</span><span class="label">Настроение</span><div class="bar"><div class="fill mood" id="barMood"></div></div><span class="val" id="valMood">0</span></div>
+    <div class="stat"><span>🌱</span><span class="label" id="lblXp">Рост</span><div class="bar"><div class="fill xp" id="barXp"></div></div><span class="val" id="valXp">0</span></div>
+  </section>
+
+  <section class="scene" id="scene">
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <div class="reed" style="left:4%">🌾</div>
+    <div class="reed" style="right:5%; animation-delay:-2s">🌿</div>
+    <div class="ripple" style="left:18%; top:62%"></div>
+    <div class="ripple" style="left:78%; top:72%; animation-delay:-2s"></div>
+    <svg id="frog" viewBox="0 0 200 190" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="flash" id="flash"></div>
+    <div class="speech" id="speech">Ква!</div>
+  </section>
+
+  <section class="actions">
+    <button class="btn feed" id="btnFeed"><span class="ico" id="icoFeed">🦟</span><span id="lblFeed">Покормить</span></button>
+    <button class="btn wash" id="btnWash"><span class="ico">🧽</span><span id="lblWash">Помыть</span></button>
+  </section>
+</div>
+
+<div class="sheet-bg" id="sheet">
+  <div class="sheet">
+    <div class="sheet-head"><div><b id="sheetTitle"></b><p id="sheetSub"></p></div><button class="sheet-close" id="sheetClose">✕</button></div>
+    <div class="sheet-body" id="sheetBody"></div>
+    <div class="sheet-foot" id="sheetFoot"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ================= Настройки =================
+  const params = new URLSearchParams(location.search);
+  const SPEED = Number(params.get('speed')) || 1;   // ?speed=60 — ускорить время для тестов
+  const CFG = {
+    hungerPerHour: 12,   // сытость падает до нуля примерно за 8 часов
+    cleanPerHour: 8,     // чистота — примерно за 12 часов
+    joyPerHour: 20,
+    xpPerHour: 12,       // рост, пока настроение ≥ 50
+    feedAmount: 25,
+    petJoy: 8,
+    xp: { feed: 15, wash: 10, washEgg: 25, pet: 3 },
+  };
+  const KEY = 'frog-tamagotchi-v1';
+
+  // ================= Развитие =================
+  // Стадии — жизненный цикл обыкновенной жабы (Bufo bufo)
+  const STAGES = [
+    { id: 'egg',     name: 'Икринка',              xp: 0,   water: true },
+    { id: 'tadpole', name: 'Головастик',           xp: 25,  water: true },
+    { id: 'legs',    name: 'Головастик с лапками', xp: 120, water: true },
+    { id: 'toadlet', name: 'Жабёнок',              xp: 260 },
+    { id: 'young',   name: 'Молодая жаба',         xp: 450 },
+  ];
+  const CHOICE_XP = 750;   // на этом опыте молодая жаба выбирает, кем стать
+  const LEVEL_XP = 300;    // опыт на уровень у взрослой жабы
+
+  const SPECIES = {
+    aga:      { name: 'Жаба-ага', latin: 'Rhinella marina', trait: 'Большая 🏋️',
+                bonus: 'Медленнее голодает и пачкается', mods: { hunger: .7, clean: .8 } },
+    kvaksha:  { name: 'Красноглазая квакша', latin: 'Agalychnis callidryas', trait: 'Ловкая 🤸',
+                bonus: 'Ловит мух вдвое быстрее, дольше радуется', mods: { fly: .5, joy: .5, pet: 1.5 } },
+    drevolaz: { name: 'Красильный древолаз', latin: 'Dendrobates tinctorius', trait: 'Яркая 🌈',
+                bonus: 'Вдвое дольше остаётся чистой', mods: { clean: .5 } },
+    rogatka:  { name: 'Аргентинская рогатка', latin: 'Ceratophrys ornata', trait: 'Сильная 💪',
+                bonus: 'Одна муха насыщает почти вдвое сильнее', mods: { feed: 1.8 } },
+  };
+
+  // Фото с Wikimedia Commons (свободные лицензии), факты — для энциклопедии
+  const BOOK = {
+    egg:      { title: 'Икра жабы', latin: 'Bufo bufo',
+                text: 'Обыкновенная жаба откладывает икру длинными студенистыми шнурами — по несколько тысяч икринок. Через 1–2 недели из них выходят головастики.',
+                file: 'Rohukonna kuduklomp ja kärnkonna kudunöör.jpg', author: 'Sillerkiil', lic: 'CC BY-SA 4.0' },
+    tadpole:  { title: 'Головастики жабы', latin: 'Bufo bufo',
+                text: 'Головастики жаб почти чёрные (у лягушек — бурые). Дышат жабрами и соскабливают с камней и растений водоросли.',
+                file: 'BufoBufoTadpoles.jpg', author: 'Christian Fischer', lic: 'CC BY-SA 3.0' },
+    legs:     { title: 'Головастик с лапками', latin: 'на фото — Lithobates catesbeianus',
+                text: 'Сначала вырастают задние лапы, потом передние. Хвост постепенно рассасывается — организм использует его как запас белка, а жабры сменяются лёгкими.',
+                file: 'Lithobates catesbeianus Tadpole with legs.jpg', author: 'KKPCW', lic: 'CC BY-SA 4.0' },
+    toadlet:  { title: 'Жабёнок', latin: 'Bufo bufo',
+                text: 'После превращения крошечный жабёнок (около 1 см) выходит на сушу и начинает охотиться на мелких насекомых.',
+                file: 'BufoBufoJuv.jpg', author: 'Christian Fischer', lic: 'CC BY-SA 3.0' },
+    young:    { title: 'Обыкновенная жаба', latin: 'Bufo bufo',
+                text: 'Жабы взрослеют за несколько лет. Кожа сухая и бугристая, а за глазами — околоушные железы с горьким ядом, который отпугивает хищников.',
+                file: 'Bufo bufo 2015 G3.jpg', author: 'George Chernilevsky', lic: 'Public domain' },
+    aga:      { title: 'Жаба-ага', latin: 'Rhinella marina',
+                text: 'Одна из крупнейших жаб мира — до 24 см. Родом из Южной и Центральной Америки; в Австралию её завезли бороться с жуками, и она стала там опасным вселенцем.',
+                file: 'Cane toad (Rhinella marina) Taveuni.jpg', author: 'Charles J. Sharp', lic: 'CC BY-SA 4.0' },
+    kvaksha:  { title: 'Красноглазая квакша', latin: 'Agalychnis callidryas',
+                text: 'Живёт в тропических лесах Центральной Америки, длиной 5–7 см. Липкие присоски на пальцах держат её на листьях, а резко открытые красные глаза пугают хищников.',
+                file: 'Red eyed tree frog edit2.jpg', author: 'Carey James Balboa', lic: 'Public domain' },
+    drevolaz: { title: 'Красильный древолаз', latin: 'Dendrobates tinctorius',
+                text: 'Лягушка 3–5 см из лесов Гвианы. Яркая окраска предупреждает: «я ядовита!». Яд она получает из пищи — муравьёв и клещей, поэтому в неволе становится безвредной.',
+                file: 'Dendrobates tinctorius - Karlsruhe Zoo 01.jpg', author: 'H. Zell', lic: 'CC BY-SA 3.0' },
+    rogatka:  { title: 'Аргентинская рогатка', latin: 'Ceratophrys ornata',
+                text: 'Живёт в пампасах Аргентины, Уругвая и Бразилии, до 12 см. Сидит в засаде и глотает добычу почти своего размера — за огромный рот её прозвали «лягушкой-пакманом».',
+                file: 'Ceratophrys ornata 6849925.jpg', author: 'Leonel Roget', lic: 'CC BY 4.0' },
+  };
+  const photoUrl = (file, w = 480) => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file.replace(/ /g, '_')) + '?width=' + w;
+  const pageUrl = file => 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(file.replace(/ /g, '_'));
+
+  // ================= Telegram =================
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const tgAtLeast = v => !!(tg && tg.isVersionAtLeast && tg.isVersionAtLeast(v));
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    if (tgAtLeast('6.1')) { try { tg.setHeaderColor('#bfe6ff'); tg.setBackgroundColor('#eaf7ff'); } catch (e) {} }
+    if (tgAtLeast('7.7')) { try { tg.disableVerticalSwipes(); } catch (e) {} }
+  }
+  const haptic = {
+    tap: () => tgAtLeast('6.1') && tg.HapticFeedback.impactOccurred('light'),
+    ok: () => tgAtLeast('6.1') && tg.HapticFeedback.notificationOccurred('success'),
+    warn: () => tgAtLeast('6.1') && tg.HapticFeedback.notificationOccurred('warning'),
+  };
+  const openLink = url => (tg && tg.openLink) ? tg.openLink(url) : window.open(url, '_blank');
+
+  // ================= Состояние =================
+  const clamp = v => Math.max(0, Math.min(100, v));
+  const fresh = () => ({ name: 'Квакуша', hunger: 100, clean: 80, joy: 60, xp: 0, species: null,
+                         born: Date.now(), last: Date.now(), fed: 0, washed: 0 });
+  const store = {   // localStorage может быть недоступен (некоторые WebView) — не падаем
+    get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+    del: k => { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+  const reset = !!params.get('reset');
+  if (reset) store.del(KEY);
+  let state;
+  try { state = JSON.parse(store.get(KEY)) || fresh(); } catch (e) { state = fresh(); }
+  if (typeof state.xp !== 'number') { state.xp = 0; state.species = null; }   // старое сохранение
+  if (params.get('xp')) state.xp = Number(params.get('xp')) || 0;            // ?xp=750 — для тестов
+  const localSavedAt = state.last;
+
+  const mod = k => (state.species && SPECIES[state.species].mods[k]) || 1;
+  const stageIdx = () => {
+    if (state.species) return STAGES.length;
+    let i = 0; STAGES.forEach((s, j) => { if (state.xp >= s.xp) i = j; });
+    return i;
+  };
+  const stage = () => state.species
+    ? { id: state.species, name: SPECIES[state.species].name, water: false, adult: true }
+    : STAGES[stageIdx()];
+  const readyToChoose = () => !state.species && state.xp >= CHOICE_XP;
+  const mood = () => Math.round(clamp(state.hunger * 0.45 + state.clean * 0.3 + state.joy * 0.25));
+
+  function applyDecay() {
+    const now = Date.now();
+    const h = (now - state.last) / 3.6e6 * SPEED;
+    if (mood() >= 50) state.xp += h * CFG.xpPerHour;
+    state.hunger = stage().id === 'egg' ? 100 : clamp(state.hunger - h * CFG.hungerPerHour * mod('hunger'));
+    state.clean  = clamp(state.clean - h * CFG.cleanPerHour * mod('clean'));
+    state.joy    = clamp(state.joy   - h * CFG.joyPerHour   * mod('joy'));
+    state.last = now;
+  }
+
+  let lastCloudSave = 0;
+  function save(force) {
+    store.set(KEY, JSON.stringify(state));
+    if (tgAtLeast('6.9') && (force || Date.now() - lastCloudSave > 15000)) {
+      lastCloudSave = Date.now();
+      tg.CloudStorage.setItem(KEY, JSON.stringify(state), () => {});
+    }
+  }
+  if (tgAtLeast('6.9') && !reset) {   // облачное сохранение Telegram, если оно новее локального
+    tg.CloudStorage.getItem(KEY, (err, val) => {
+      if (err || !val) return;
+      try {
+        const c = JSON.parse(val);
+        if (c && c.last > localSavedAt && typeof c.xp === 'number') { state = c; applyDecay(); buildCreature(); render(); save(); }
+      } catch (e) {}
+    });
+  }
+
+  // ================= Рисование =================
+  const rg = (id, c, cx = '45%', cy = '30%', r = '78%') =>
+    `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${c.map((s, i) => `<stop offset="${c.length < 2 ? 0 : i / (c.length - 1)}" stop-color="${s}"/>`).join('')}</radialGradient>`;
+  const skinFilter = (surface, slope, icpt) => `
+    <filter id="fSkin" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7" result="n"/>
+      <feDiffuseLighting in="n" lighting-color="#fff" surfaceScale="${surface}" result="l"><feDistantLight azimuth="235" elevation="60"/></feDiffuseLighting>
+      <feComponentTransfer in="l" result="l2"><feFuncR type="linear" slope="${slope}" intercept="${icpt}"/><feFuncG type="linear" slope="${slope}" intercept="${icpt}"/><feFuncB type="linear" slope="${slope}" intercept="${icpt}"/></feComponentTransfer>
+      <feComposite in="l2" in2="SourceGraphic" operator="in" result="lt"/>
+      <feBlend in="SourceGraphic" in2="lt" mode="multiply"/>
+    </filter>`;
+  const PAD = `
+    <ellipse cx="100" cy="174" rx="96" ry="15" fill="url(#gPad)"/>
+    <path d="M100 174 L178 165 L186 172 Z" fill="#5fb7ae"/>
+    <g stroke="#2c7a35" stroke-width="1" opacity=".55" fill="none"><path d="M100 174 L8 172 M100 174 L36 164 M100 174 L78 160 M100 174 L126 160 M100 174 L160 162 M100 174 L50 186 M100 174 L150 186 M100 174 L100 189"/></g>
+    <ellipse cx="100" cy="168" rx="70" ry="7" fill="#0c3a14" opacity=".5" filter="url(#fBlur)"/>`;
+  const PAD_DEFS = rg('gPad', ['#63b551', '#1d6329'], '50%', '35%', '65%') +
+    '<filter id="fBlur" x="-30%" y="-100%" width="160%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>';
+  const HIDDEN_TONGUE = '<line id="tongue" x1="0" y1="0" x2="0" y2="0" visibility="hidden"/>';
+
+  function rand(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function warts(n, color) {   // бородавки, не залезающие на брюшко, глаза и рот
+    const r = rand(42); let out = '', k = 0, tries = 0;
+    while (k < n && tries++ < 3000) {
+      const x = 34 + r() * 132, y = 66 + r() * 96;
+      const inBody = ((x - 100) / 66) ** 2 + ((y - 112) / 52) ** 2 < 1;
+      const inBelly = ((x - 100) / 44) ** 2 + ((y - 142) / 26) ** 2 < 1;
+      const nearEye = Math.hypot(x - 66, y - 70) < 21 || Math.hypot(x - 134, y - 70) < 21;
+      const inMouth = y > 100 && y < 124 && Math.abs(x - 100) < 60;
+      if (!inBody || inBelly || nearEye || inMouth) continue;
+      const s = 1.4 + r() * 1.9;
+      out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(1)}" fill="${color}"/><circle cx="${(x - s * .35).toFixed(1)}" cy="${(y - s * .35).toFixed(1)}" r="${(s * .4).toFixed(1)}" fill="#fff" opacity=".25"/>`;
+      k++;
+    }
+    return `<g opacity=".85">${out}</g>`;
+  }
+  const SPOTS = {
+    bufo: `<g fill="#3a2812" opacity=".35"><ellipse cx="100" cy="72" rx="9" ry="6"/><ellipse cx="80" cy="96" rx="6" ry="4"/><ellipse cx="122" cy="94" rx="7" ry="4.5"/><ellipse cx="46" cy="118" rx="5" ry="7"/><ellipse cx="154" cy="120" rx="5" ry="7"/><ellipse cx="34" cy="140" rx="6" ry="4"/><ellipse cx="168" cy="142" rx="6" ry="4"/></g>`,
+    aga: `<g fill="#3e2c12" opacity=".4"><ellipse cx="100" cy="74" rx="12" ry="7"/><ellipse cx="76" cy="98" rx="9" ry="5"/><ellipse cx="126" cy="96" rx="9" ry="6"/><ellipse cx="44" cy="122" rx="7" ry="10"/><ellipse cx="156" cy="122" rx="7" ry="10"/><ellipse cx="36" cy="146" rx="8" ry="5"/><ellipse cx="166" cy="146" rx="8" ry="5"/></g>`,
+    dart: `<g fill="#ffd93a"><ellipse cx="100" cy="66" rx="30" ry="8"/><ellipse cx="66" cy="112" rx="9" ry="30" transform="rotate(14 66 112)"/><ellipse cx="134" cy="112" rx="9" ry="30" transform="rotate(-14 134 112)"/><ellipse cx="100" cy="98" rx="14" ry="6"/><circle cx="50" cy="84" r="5"/><circle cx="150" cy="84" r="5"/></g>`,
+    horned: `<g fill="#7a3a1a" opacity=".8" stroke="#eef6b0" stroke-width="1.6"><ellipse cx="100" cy="76" rx="15" ry="8"/><ellipse cx="72" cy="98" rx="10" ry="7"/><ellipse cx="128" cy="98" rx="10" ry="7"/><ellipse cx="50" cy="128" rx="9" ry="8"/><ellipse cx="150" cy="128" rx="9" ry="8"/><ellipse cx="100" cy="94" rx="7" ry="5"/><ellipse cx="34" cy="146" rx="6" ry="5"/><ellipse cx="166" cy="146" rx="6" ry="5"/></g>`,
+  };
+  const flankSide = t => `<g ${t}><path d="M38 100 C33 118 35 138 45 152 L54 149 C46 136 45 118 47 104 Z" fill="#2f6fe0"/><g stroke="#ffd84a" stroke-width="2.4" stroke-linecap="round"><path d="M38 114 L47 112 M38 126 L47 125 M41 138 L49 137"/></g></g>`;
+
+  const LOOKS = {
+    toadlet:  { kind: 'frog', scale: .45, skin: ['#b8935f', '#80603a', '#3f2c16'], leg: ['#9c7a4a', '#4a3418'], belly: ['#ece4cc', '#cbbb96', '#9c8a62'],
+                iris: ['#ffd28a', '#c8701f', '#4a2208'], pupil: 'h', warts: { n: 18, c: '#5e4224' }, parotoid: true, spots: 'bufo', foot: '#7a5a34', toe: '#a07c50' },
+    young:    { kind: 'frog', scale: .7, skin: ['#b8935f', '#80603a', '#3f2c16'], leg: ['#9c7a4a', '#4a3418'], belly: ['#ece4cc', '#cbbb96', '#9c8a62'],
+                iris: ['#ffd28a', '#c8701f', '#4a2208'], pupil: 'h', warts: { n: 32, c: '#5e4224' }, parotoid: true, spots: 'bufo', foot: '#7a5a34', toe: '#a07c50' },
+    aga:      { kind: 'frog', scale: 1.06, skin: ['#c2a66a', '#8d7140', '#463517'], leg: ['#a88b55', '#3f2f14'], belly: ['#f1e6c6', '#d6c597', '#a8935e'],
+                iris: ['#f4dc8a', '#b98a2a', '#3d2a08'], pupil: 'h', warts: { n: 48, c: '#4d3a1c' }, parotoid: 'big', brow: { c: '#3a2a10', w: 4.5 },
+                spots: 'aga', foot: '#86693a', toe: '#b09366' },
+    kvaksha:  { kind: 'frog', scale: .86, smooth: true, skin: ['#b4f07a', '#5ccc3a', '#2a7a1c'], leg: ['#7fdc4f', '#2a7a1c'], belly: ['#fffbe8', '#f1e9c4', '#cfc497'],
+                iris: ['#ff8a7a', '#e01e1e', '#6a0606'], pupil: 'v', eyeS: 1.25, flank: true, foot: '#ff8a2a', toe: '#ff9a3c', padR: 3.8, mouthW: 52 },
+    drevolaz: { kind: 'frog', scale: .74, smooth: true, skin: ['#3a3f55', '#15182a', '#05060c'], leg: ['#6ab4ff', '#1d4fb8'], belly: ['#3a4c9a', '#1c2a6a', '#0a1030'],
+                iris: null, eyeS: 1.15, spots: 'dart', foot: '#2d6ad8', toe: '#3f7fe8', padR: 3, mouthW: 50 },
+    rogatka:  { kind: 'frog', scale: .96, bodyW: 1.22, skin: ['#d8ec86', '#8fbf3e', '#3f6a1c'], leg: ['#a6cf55', '#3f6a1c'], belly: ['#f7f0d0', '#e2d5a2', '#b8a86e'],
+                iris: ['#f0d48a', '#a8792a', '#3a2808'], pupil: 'h', horns: true, spots: 'horned', warts: { n: 14, c: '#5d7d2a' },
+                foot: '#7fa83f', toe: '#9cc05a', mouthW: 72 },
+  };
+
+  function eyeSvg(id, cx, p) {
+    const r = 15 * (p.eyeS || 1), cy = 68;
+    let pupil;
+    if (!p.iris) pupil = '';
+    else if (p.pupil === 'v') pupil = `<ellipse cx="${cx}" cy="${cy}" rx="${(r * .2).toFixed(1)}" ry="${(r * .66).toFixed(1)}" fill="#070707"/>`;
+    else pupil = `<ellipse cx="${cx}" cy="${cy + 1}" rx="${(r * .6).toFixed(1)}" ry="${(r * .28).toFixed(1)}" fill="#070707"/>`;
+    const flecks = p.iris ? `<g fill="${p.iris[2]}" opacity=".45"><circle cx="${cx - 8}" cy="${cy + 4}" r="1"/><circle cx="${cx + 6}" cy="${cy + 6}" r="1.2"/><circle cx="${cx + 8}" cy="${cy - 4}" r=".9"/><circle cx="${cx - 6}" cy="${cy - 6}" r=".8"/></g>` : '';
+    return `<g class="eye" id="${id}">
+      <circle cx="${cx}" cy="${cy}" r="${r + 1.5}" fill="#1a1208"/>
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="${p.iris ? 'url(#gIris)' : 'url(#gBlackEye)'}"/>${flecks}
+      <g class="pupil">${pupil}
+        <ellipse cx="${(cx - r * .37).toFixed(1)}" cy="${(cy - r * .37).toFixed(1)}" rx="${(r * .24).toFixed(1)}" ry="${(r * .15).toFixed(1)}" fill="#fff" opacity=".9"/>
+        <circle cx="${(cx + r * .4).toFixed(1)}" cy="${(cy + r * .33).toFixed(1)}" r="1.1" fill="#fff" opacity=".6"/>
+      </g></g>`;
+  }
+
+  function frogSvg(p) {
+    const w = p.bodyW || 1, L = 100 - 34 * w, R = 100 + 34 * w;
+    const mw = p.mouthW || 58, padR = p.padR || 2.2;
+    const par = p.parotoid ? (() => {
+      const big = p.parotoid === 'big', rx = big ? 18 : 13, ry = big ? 9 : 7;
+      return `<g fill="${p.skin[2]}" opacity=".5"><ellipse cx="46" cy="90" rx="${rx}" ry="${ry}" transform="rotate(-35 46 90)"/><ellipse cx="154" cy="90" rx="${rx}" ry="${ry}" transform="rotate(35 154 90)"/></g>
+              <g fill="${p.skin[0]}" opacity=".35"><ellipse cx="44" cy="87" rx="${rx * .6}" ry="${ry * .45}" transform="rotate(-35 44 87)"/><ellipse cx="156" cy="87" rx="${rx * .6}" ry="${ry * .45}" transform="rotate(35 156 87)"/></g>`;
+    })() : `<circle cx="49" cy="94" r="6" fill="${p.skin[1]}" stroke="${p.skin[2]}" stroke-width="1.5"/><circle cx="151" cy="94" r="6" fill="${p.skin[1]}" stroke="${p.skin[2]}" stroke-width="1.5"/>`;
+    const brow = p.brow || { c: p.skin[2], w: 2.5 };
+    const horns = p.horns ? `<g fill="url(#gSkin)" stroke="${p.skin[2]}" stroke-width="1">
+        <path d="M${L - 15} 62 Q${L - 8} 42 ${L + 1} 26 Q${L + 5} 46 ${L + 13} 58 Z"/>
+        <path d="M${R + 15} 62 Q${R + 8} 42 ${R - 1} 26 Q${R - 5} 46 ${R - 13} 58 Z"/></g>` : '';
+    const feet = 'M34 159 C22 163 10 166 3 171 C11 171 17 170 22 171 C15 175 11 178 11 182 C19 178 26 175 32 173 C30 177 30 181 33 184 C37 177 41 172 48 167 Z';
+    return {
+      mouthPt: { x: 100, y: 116 }, tongueReach: 86 * w + 8,
+      area: { x0: 30, x1: 170, y0: 50, y1: 160 },
+      mouths: {
+        happy:   `M${100 - mw} 106 Q100 130 ${100 + mw} 106`,
+        neutral: `M${100 - mw + 2} 111 Q100 123 ${100 + mw - 2} 111`,
+        sad:     `M${100 - mw + 4} 117 Q100 109 ${100 + mw - 4} 117`,
+      },
+      svg: `
+      <defs>
+        ${rg('gSkin', p.skin, '45%', '28%')}${rg('gLeg', p.leg, '40%', '30%', '80%')}${rg('gBelly', p.belly, '50%', '25%', '75%')}
+        ${p.iris ? rg('gIris', p.iris, '50%', '45%', '55%') : ''}
+        ${rg('gBlackEye', ['#3a3d4a', '#0b0c12', '#000'], '35%', '30%', '75%')}
+        ${PAD_DEFS}
+        ${p.smooth ? skinFilter(.6, .2, .82) : skinFilter(1.8, .38, .66)}
+      </defs>
+      ${PAD}
+      <g id="frogJump"><g id="frogScale" transform="translate(100 168) scale(${p.scale}) translate(-100 -168)"><g id="frogBody">
+        <g filter="url(#fSkin)">
+          <g transform="translate(100 0) scale(${w} 1) translate(-100 0)">
+            <path d="M62 126 C30 116 12 138 20 155 C27 167 50 167 68 160 Z" fill="url(#gLeg)"/>
+            <path d="M138 126 C170 116 188 138 180 155 C173 167 150 167 132 160 Z" fill="url(#gLeg)"/>
+            <path d="${feet}" fill="${p.foot}"/><path d="${feet}" fill="${p.foot}" transform="matrix(-1 0 0 1 200 0)"/>
+            <path d="M100 56 C142 56 166 84 168 118 C170 148 146 166 100 166 C54 166 30 148 32 118 C34 84 58 56 100 56Z" fill="url(#gSkin)"/>
+            <ellipse cx="66" cy="70" rx="24" ry="21" fill="url(#gSkin)"/>
+            <ellipse cx="134" cy="70" rx="24" ry="21" fill="url(#gSkin)"/>
+            ${p.spots ? SPOTS[p.spots] : ''}
+            ${p.flank ? flankSide('') + flankSide('transform="matrix(-1 0 0 1 200 0)"') : ''}
+            ${par}
+            ${p.warts ? warts(p.warts.n, p.warts.c) : ''}
+            <path d="M58 126 C70 117 130 117 142 126 C148 146 132 163 100 163 C68 163 52 146 58 126Z" fill="url(#gBelly)"/>
+            <path d="M56 120 C49 133 52 148 60 160 L73 160 C67 148 67 134 70 124 Z" fill="url(#gLeg)"/>
+            <path d="M144 120 C151 133 148 148 140 160 L127 160 C133 148 133 134 130 124 Z" fill="url(#gLeg)"/>
+            <g stroke="${p.toe}" stroke-width="3.2" stroke-linecap="round" fill="none">
+              <path d="M62 159 L53 166 M66 160 L63 170 M70 160 L76 168 M73 159 L82 163"/>
+              <path d="M138 159 L147 166 M134 160 L137 170 M130 160 L124 168 M127 159 L118 163"/>
+            </g>
+            <g fill="${p.toe}">
+              <circle cx="53" cy="166" r="${padR}"/><circle cx="63" cy="170" r="${padR}"/><circle cx="76" cy="168" r="${padR}"/><circle cx="82" cy="163" r="${padR}"/>
+              <circle cx="147" cy="166" r="${padR}"/><circle cx="137" cy="170" r="${padR}"/><circle cx="124" cy="168" r="${padR}"/><circle cx="118" cy="163" r="${padR}"/>
+            </g>
+          </g>
+        </g>
+        ${p.smooth ? '<ellipse cx="88" cy="84" rx="22" ry="7" fill="#fff" opacity=".18"/>' : ''}
+        <ellipse cx="92" cy="84" rx="2" ry="1.4" fill="#1b1b0d"/><ellipse cx="108" cy="84" rx="2" ry="1.4" fill="#1b1b0d"/>
+        ${horns}
+        <path d="M${L - 19} 63 Q${L} 45 ${L + 19} 63" stroke="${brow.c}" stroke-width="${brow.w}" fill="none" stroke-linecap="round" opacity=".85"/>
+        <path d="M${R - 19} 63 Q${R} 45 ${R + 19} 63" stroke="${brow.c}" stroke-width="${brow.w}" fill="none" stroke-linecap="round" opacity=".85"/>
+        <line id="tongue" x1="100" y1="116" x2="100" y2="116" stroke="#e8667f" stroke-width="7" stroke-linecap="round" visibility="hidden"/>
+        <path id="mouth" d="M${100 - mw} 106 Q100 130 ${100 + mw} 106" stroke="#1d2a10" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        ${eyeSvg('eyeL', L, p)}${eyeSvg('eyeR', R, p)}
+        <g id="mud" opacity="0">
+          <ellipse cx="70" cy="132" rx="10" ry="6" fill="#6e4a2a"/><ellipse cx="132" cy="112" rx="12" ry="7" fill="#6e4a2a"/>
+          <ellipse cx="104" cy="152" rx="8" ry="5" fill="#5e3f22"/><ellipse cx="150" cy="58" rx="6" ry="5" fill="#6e4a2a"/>
+          <ellipse cx="44" cy="136" rx="7" ry="4" fill="#5e3f22"/><ellipse cx="118" cy="140" rx="5" ry="4" fill="#6e4a2a"/>
+          <ellipse cx="88" cy="74" rx="5" ry="4" fill="#5e3f22"/><circle cx="84" cy="140" r="2.5" fill="#4f341b"/><circle cx="156" cy="134" r="3" fill="#4f341b"/>
+        </g>
+      </g></g></g>`,
+    };
+  }
+
+  function tadpoleSvg(legs) {
+    const sc = legs ? 1.05 : .82;
+    const body = legs ? ['#6a5a3c', '#3a3020', '#16120a'] : ['#4a4a44', '#24241f', '#0b0b09'];
+    const legSvg = legs ? `<g fill="#3e3424"><path d="M100 124 C106 136 114 142 126 146 L131 142 C121 139 114 133 110 121 Z"/><path d="M126 146 L136 150 M128 144 L138 145 M127 142 L136 140" stroke="#3e3424" stroke-width="2" stroke-linecap="round"/></g>` : '';
+    const d = 'M62 117 Q65 120 68 118';
+    return {
+      mouthPt: { x: 63, y: 118 }, area: { x0: 55, x1: 160, y0: 92, y1: 138 },
+      mouths: { happy: d, neutral: d, sad: d },
+      svg: `
+      <defs>
+        ${rg('gSkin', body, '38%', '30%')}
+        <linearGradient id="gTail" x1="0" x2="1"><stop offset="0" stop-color="#2a2a24" stop-opacity=".95"/><stop offset="1" stop-color="#6b6b5e" stop-opacity=".2"/></linearGradient>
+      </defs>
+      <g id="frogJump"><g id="frogScale" transform="translate(100 115) scale(${sc}) translate(-100 -115)"><g id="frogBody" class="swim">
+        <g class="tail"><path d="M110 108 C135 90 168 96 198 113 C168 130 135 134 110 120 Z" fill="url(#gTail)"/><path d="M110 114 C140 112 170 113 196 113" stroke="#1d1d18" stroke-width="4" opacity=".55" fill="none" stroke-linecap="round"/></g>
+        ${legSvg}
+        <ellipse cx="88" cy="114" rx="29" ry="21" fill="url(#gSkin)"/>
+        <ellipse cx="80" cy="103" rx="11" ry="5" fill="#fff" opacity=".14"/>
+        <circle cx="100" cy="123" r="1.6" fill="#000" opacity=".5"/>
+        <g class="eye" id="eyeL"><circle cx="73" cy="107" r="5.5" fill="#c9a24a"/><g class="pupil"><circle cx="72.5" cy="107" r="3.2" fill="#050505"/><circle cx="71.5" cy="105.8" r="1.1" fill="#fff"/></g></g>
+        ${HIDDEN_TONGUE}
+        <path id="mouth" d="${d}" stroke="#0a0a08" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <g id="mud" opacity="0" fill="#6f7a2c"><ellipse cx="58" cy="96" rx="10" ry="5"/><ellipse cx="120" cy="102" rx="12" ry="6"/><ellipse cx="152" cy="126" rx="9" ry="4"/><ellipse cx="88" cy="140" rx="14" ry="5"/><ellipse cx="40" cy="122" rx="7" ry="4"/></g>
+      </g></g></g>`,
+    };
+  }
+
+  function eggSvg() {
+    const f = x => 118 + 12 * Math.sin((x + 10) / 32);
+    let path = ''; for (let x = -10; x <= 210; x += 10) path += (x === -10 ? 'M' : 'L') + x + ' ' + f(x).toFixed(1) + ' ';
+    const r = rand(7);
+    const small = [6, 20, 34, 48, 62, 138, 152, 166, 180, 194].map(x => {
+      const y = f(x) + (r() - .5) * 6;
+      return `<circle cx="${x}" cy="${y.toFixed(1)}" r="4.6" fill="#141410"/><circle cx="${x - 1.4}" cy="${(y - 1.6).toFixed(1)}" r="1.2" fill="#fff" opacity=".5"/>`;
+    }).join('');
+    const y = f(100);
+    return {
+      mouthPt: { x: 100, y }, area: { x0: 70, x1: 130, y0: 95, y1: 140 },
+      mouths: { happy: '', neutral: '', sad: '' },
+      svg: `
+      <defs><radialGradient id="gJelly" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#bfe9dc" stop-opacity=".25"/></radialGradient></defs>
+      <path d="${path}" stroke="#e6f7f0" stroke-opacity=".4" stroke-width="26" fill="none" stroke-linecap="round"/>
+      <path d="${path}" stroke="#ffffff" stroke-opacity=".25" stroke-width="14" fill="none" stroke-linecap="round"/>
+      ${small}
+      <g id="frogJump"><g id="frogScale"><g id="frogBody" class="egg">
+        <circle cx="100" cy="${y.toFixed(1)}" r="17" fill="url(#gJelly)" stroke="#fff" stroke-opacity=".6"/>
+        <g class="embryo"><path d="M93 ${y} C93 ${y - 9} 107 ${y - 9} 107 ${y} C107 ${y + 6} 101 ${y + 8} 96 ${y + 10} C98 ${y + 6} 93 ${y + 4} 93 ${y} Z" fill="#1a1a14"/>
+          <g class="eye" id="eyeL"><g class="pupil"><circle cx="102" cy="${y - 2}" r="1.1" fill="#fff" opacity=".6"/></g></g></g>
+        ${HIDDEN_TONGUE}<path id="mouth" d="" fill="none"/>
+        <g id="mud" opacity="0" fill="#6f7a2c"><ellipse cx="78" cy="${y - 14}" rx="8" ry="4"/><ellipse cx="124" cy="${y + 14}" rx="10" ry="4"/><ellipse cx="96" cy="${y + 22}" rx="7" ry="3"/><ellipse cx="128" cy="${y - 12}" rx="5" ry="3"/></g>
+      </g></g></g>`,
+    };
+  }
+
+  function lookFor(st) {
+    if (st.id === 'egg') return eggSvg();
+    if (st.id === 'tadpole') return tadpoleSvg(false);
+    if (st.id === 'legs') return tadpoleSvg(true);
+    return frogSvg(LOOKS[st.id]);
+  }
+
+  // ================= DOM =================
+  const $ = id => document.getElementById(id);
+  const scene = $('scene'), svg = $('frog'), speech = $('speech');
+  const btnFeed = $('btnFeed'), btnWash = $('btnWash');
+  let look, refs = {}, builtFor = null;
+
+  function buildCreature() {
+    const st = stage();
+    look = lookFor(st);
+    svg.innerHTML = look.svg;
+    refs = { body: $('frogBody'), jump: $('frogJump'), scaleG: $('frogScale'), mouth: $('mouth'), tongue: $('tongue'), mud: $('mud'),
+             pupils: svg.querySelectorAll('.pupil'), embryo: svg.querySelector('.embryo') };
+    builtFor = st.id;
+    scene.classList.toggle('under', !!st.water);
+    $('icoFeed').textContent = st.water ? '🌿' : '🦟';
+    btnFeed.classList.toggle('off', st.id === 'egg');
+    $('lblWash').textContent = st.water ? 'Чистить воду' : 'Помыть';
+  }
+
+  function plural(n, one, few, many) {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+    return many;
+  }
+
+  function statusText(m, st) {
+    if (readyToChoose()) return 'Готова выбрать путь! ✨';
+    if (st.id === 'egg') return state.clean < 40 ? 'Вода мутная 🤢' : 'Развивается… 🥚';
+    if (state.hunger < 20) return 'Очень голодна 😩';
+    if (state.clean < 20)  return st.water ? 'Вода совсем мутная 🤢' : 'Вся в тине 🤢';
+    if (state.hunger < 45) return st.water ? 'Хочет водорослей 🌿' : 'Хочет кушать 🦟';
+    if (state.clean < 45)  return st.water ? 'Пора почистить воду 🧼' : 'Пора помыться 🧼';
+    if (m > 80) return 'Счастлива 🥰';
+    return 'Всё хорошо 🙂';
+  }
+
+  function setBar(id, v, label) {
+    const r = Math.round(v);
+    $('bar' + id).style.width = r + '%';
+    $('bar' + id).classList.toggle('low', id !== 'Xp' && r < 25);
+    $('val' + id).textContent = label != null ? label : r;
+  }
+
+  function xpProgress() {
+    if (state.species) {
+      const over = state.xp - CHOICE_XP;
+      return { pct: (over % LEVEL_XP) / LEVEL_XP * 100, label: 'Ур. ' + (1 + Math.floor(over / LEVEL_XP)) };
+    }
+    const i = stageIdx(), from = STAGES[i].xp, to = i + 1 < STAGES.length ? STAGES[i + 1].xp : CHOICE_XP;
+    return { pct: Math.min(100, (state.xp - from) / (to - from) * 100), label: 'Рост' };
+  }
+
+  function render() {
+    const m = mood(), st = stage();
+    setBar('Hunger', state.hunger);
+    setBar('Clean', state.clean);
+    setBar('Mood', m);
+    const xp = xpProgress();
+    setBar('Xp', xp.pct, Math.floor(xp.pct) + '%');
+    $('lblXp').textContent = xp.label;
+    $('barXp').classList.toggle('ready', readyToChoose());
+    refs.mud.setAttribute('opacity', ((100 - state.clean) / 100 * 0.95).toFixed(2));
+    const d = m > 65 ? look.mouths.happy : m > 35 ? look.mouths.neutral : look.mouths.sad;
+    if (d) refs.mouth.setAttribute('d', d);
+    $('name').textContent = state.name;
+    $('status').textContent = st.name + ' · ' + statusText(m, st);
+    const days = Math.floor((Date.now() - state.born) / 864e5 * SPEED);
+    $('age').innerHTML = `${days} ${plural(days, 'день', 'дня', 'дней')}<br>🦟 ${state.fed} · 🧼 ${state.washed}`;
+  }
+
+  // ================= Анимация =================
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  function toScene(x, y) {   // точка в координатах существа → пиксели сцены
+    const pt = svg.createSVGPoint(); pt.x = x; pt.y = y;
+    const p = pt.matrixTransform(refs.scaleG.getScreenCTM());
+    const r = scene.getBoundingClientRect();
+    return { x: p.x - r.left, y: p.y - r.top };
+  }
+  function spawn(text, x, y, frames, opts, size) {
+    const el = document.createElement('div');
+    el.className = 'particle';
+    el.textContent = text;
+    if (size) el.style.fontSize = size + 'px';
+    el.style.marginLeft = el.style.marginTop = -(size || 26) / 2 + 'px';
+    scene.appendChild(el);
+    const a = el.animate(frames(x, y), Object.assign({ fill: 'forwards' }, opts));
+    const dur = (opts.duration || 1000) + (opts.delay || 0);
+    a.done = Promise.race([a.finished.catch(() => {}), sleep(dur + 150)]);   // не зависим от отрисовки кадров
+    a.done.then(() => el.remove());
+    return { el, a };
+  }
+  function bubble(x, y) {
+    const s = 8 + Math.random() * 18;
+    const el = document.createElement('div');
+    el.className = 'bubble';
+    el.style.width = el.style.height = s + 'px';
+    scene.appendChild(el);
+    const dx = (Math.random() - .5) * 40, dy = -50 - Math.random() * 70;
+    el.animate([
+      { transform: `translate(${x}px,${y}px) scale(.3)`, opacity: 1 },
+      { transform: `translate(${x + dx}px,${y + dy}px) scale(1.2)`, opacity: 0 },
+    ], { duration: 900 + Math.random() * 600, easing: 'ease-out', fill: 'forwards' });
+    setTimeout(() => el.remove(), 1600);
+  }
+  function foodBit(x0, y0, x1, y1, dur, delay) {
+    const el = document.createElement('div');
+    el.className = 'food';
+    scene.appendChild(el);
+    const mx = (x0 + x1) / 2 + (Math.random() - .5) * 50, my = (y0 + y1) / 2;
+    const a = el.animate([
+      { transform: `translate(${x0}px,${y0}px)`, opacity: 0 },
+      { transform: `translate(${mx}px,${my}px)`, opacity: 1, offset: .5 },
+      { transform: `translate(${x1}px,${y1}px)`, opacity: 1, offset: .9 },
+      { transform: `translate(${x1}px,${y1}px) scale(.2)`, opacity: 0 },
+    ], { duration: dur, delay, easing: 'ease-in', fill: 'forwards' });
+    const p = Promise.race([a.finished.catch(() => {}), sleep(dur + delay + 150)]);
+    p.then(() => el.remove());
+    return p;
+  }
+  function areaPoint() {
+    const A = look.area;
+    return toScene(A.x0 + Math.random() * (A.x1 - A.x0), A.y0 + Math.random() * (A.y1 - A.y0));
+  }
+  const lookAt = (dx, dy) => refs.pupils.forEach(p => p.style.transform = `translate(${dx}px,${dy}px)`);
+  function animateLine(x2, y2, ms) {
+    const t = refs.tongue, sx = +t.getAttribute('x2'), sy = +t.getAttribute('y2');
+    return new Promise(res => {
+      const t0 = performance.now();
+      (function step() {
+        const k = Math.min(1, (performance.now() - t0) / ms);
+        t.setAttribute('x2', sx + (x2 - sx) * k);
+        t.setAttribute('y2', sy + (y2 - sy) * k);
+        k < 1 ? setTimeout(step, 16) : res();
+      })();
+    });
+  }
+
+  let speechTimer;
+  function say(text, ms = 1800) {
+    speech.textContent = text;
+    speech.classList.add('show');
+    clearTimeout(speechTimer);
+    speechTimer = setTimeout(() => speech.classList.remove('show'), ms);
+  }
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  let busy = false;
+  function setBusy(b) { busy = b; btnFeed.disabled = btnWash.disabled = b; }
+
+  // ================= Развитие: смена стадии и выбор вида =================
+  let growing = false;
+  async function checkGrowth() {
+    if (growing) return;
+    const st = stage();
+    if (st.id !== builtFor) {
+      growing = true;
+      $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
+      await sleep(250);
+      buildCreature();
+      svg.classList.remove('pop'); void svg.getBoundingClientRect(); svg.classList.add('pop');
+      render();
+      haptic.ok();
+      say(st.adult ? `Я стала: ${st.name}! 🎉` : `Я подросла! Теперь я — ${st.name.toLowerCase()} 🎉`, 2600);
+      save(true);
+      growing = false;
+    }
+    if (readyToChoose() && !sheetOpen) openChoice();
+  }
+  function addXp(n) { state.xp += n; }
+
+  // ================= Действия =================
+  async function feedFly() {
+    const side = Math.random() < .5 ? -1 : 1;
+    const tx = 100 + side * look.tongueReach, ty = 116;
+    const target = toScene(tx, ty);
+    const W = scene.clientWidth;
+    const start = { x: side < 0 ? -30 : W + 30, y: 30 + Math.random() * 40 };
+    const frames = [];
+    for (let i = 0; i <= 8; i++) {
+      const k = i / 8, wob = i === 8 ? 0 : Math.sin(i * 1.7) * 26 * (1 - k);
+      frames.push({ transform: `translate(${start.x + (target.x - start.x) * k}px,${start.y + (target.y - start.y) * k + wob}px)` });
+    }
+    frames.push(frames[frames.length - 1]);
+    const fly = spawn('🦟', 0, 0, () => frames, { duration: 1500 * mod('fly'), easing: 'ease-in-out' }, 24);
+    lookAt(side * 3, -3);
+    setTimeout(() => lookAt(side * 4, 2), 700 * mod('fly'));
+    await fly.a.done;
+    refs.tongue.setAttribute('visibility', 'visible');
+    await animateLine(tx, ty, 110 * mod('fly'));
+    fly.el.remove();
+    await animateLine(100, 116, 140 * mod('fly'));
+    refs.tongue.setAttribute('visibility', 'hidden');
+    lookAt(0, 0);
+  }
+  async function feedAquatic() {
+    const m = toScene(look.mouthPt.x, look.mouthPt.y);
+    lookAt(-1.5, -1);
+    const bits = [];
+    for (let i = 0; i < 5; i++) bits.push(foodBit(m.x + (Math.random() - .5) * 120, -10, m.x, m.y, 1300, i * 140));
+    await Promise.all(bits);
+    lookAt(0, 0);
+  }
+
+  async function feed() {
+    if (busy) return;
+    applyDecay();
+    const st = stage();
+    if (st.id === 'egg') { say('Икринки ещё не едят 🥚 Почисти воду!'); haptic.warn(); return; }
+    if (state.hunger >= (state.species === 'rogatka' ? 97 : 90)) { say('Я сыта! 🫃'); haptic.warn(); return; }
+    setBusy(true); haptic.tap();
+    if (st.water) await feedAquatic(); else await feedFly();
+
+    svg.classList.add('chew');
+    state.hunger = clamp(state.hunger + CFG.feedAmount * mod('feed'));
+    state.joy = clamp(state.joy + 5);
+    state.fed++;
+    addXp(CFG.xp.feed);
+    render(); save(true);
+    say(st.water ? pick(['Ням-ням 🌿', 'Вкусные водоросли!', 'Буль! 😋']) : pick(['Ням! 😋', 'Вкусная муха!', 'Ква-а-а! 💚', 'Ещё хочу!']));
+    haptic.ok();
+    await sleep(900);
+    svg.classList.remove('chew');
+    setBusy(false);
+    checkGrowth();
+  }
+
+  async function wash() {
+    if (busy) return;
+    applyDecay();
+    const st = stage();
+    if (state.clean >= 97) { say(st.water ? 'Вода и так чистая ✨' : 'Я и так чистенькая ✨'); haptic.warn(); return; }
+    setBusy(true); haptic.tap();
+    if (!st.water) svg.classList.add('washing');
+
+    let wait;
+    if (!st.water) {
+      const A = look.area;
+      const path = [[A.x0 + 10, A.y0 + 30], [A.x1 - 10, A.y0 + 45], [A.x0 + 20, A.y0 + 75], [A.x1 - 20, A.y0 + 85], [A.x0 + 40, A.y1 - 10], [A.x1 - 40, A.y0 + 20], [100, (A.y0 + A.y1) / 2]]
+        .map(([x, y]) => toScene(x, y));
+      wait = spawn('🧽', 0, 0, () => path.map((p, i) => ({ transform: `translate(${p.x}px,${p.y}px) rotate(${i % 2 ? 15 : -15}deg)` })),
+        { duration: 1800, easing: 'ease-in-out' }, 40).a.done;
+    } else wait = sleep(1600);
+
+    state.clean = 100;
+    state.joy = clamp(state.joy + 5);
+    state.washed++;
+    addXp(st.id === 'egg' ? CFG.xp.washEgg : CFG.xp.wash);
+    render();
+
+    const bubbles = setInterval(() => {
+      const p = areaPoint(); bubble(p.x, p.y);
+      if (Math.random() < .3) haptic.tap();
+    }, 55);
+    await wait;
+    clearInterval(bubbles);
+
+    svg.classList.remove('washing');
+    for (let i = 0; i < 6; i++) {
+      const p = areaPoint();
+      spawn('✨', p.x, p.y, (x, y) => [
+        { transform: `translate(${x}px,${y}px) scale(0)`, opacity: 1 },
+        { transform: `translate(${x}px,${y - 10}px) scale(1.1)`, opacity: 1, offset: .5 },
+        { transform: `translate(${x}px,${y - 20}px) scale(.6)`, opacity: 0 },
+      ], { duration: 900, delay: i * 80 }, 20);
+    }
+    save(true);
+    say(st.water ? pick(['Чистая водичка! ✨', 'Буль-буль ✨']) : pick(['Чистота! ✨', 'Как приятно! 🛁', 'Блестю! ✨']));
+    haptic.ok();
+    await sleep(600);
+    setBusy(false);
+    checkGrowth();
+  }
+
+  let lastPet = 0, lastPetXp = 0;
+  function pet() {
+    if (busy) return;
+    const now = Date.now();
+    if (now - lastPet < 600) return;
+    lastPet = now;
+    haptic.tap();
+    const st = stage();
+    if (st.id === 'egg' && refs.embryo) {
+      refs.embryo.classList.remove('spin'); void refs.embryo.getBoundingClientRect(); refs.embryo.classList.add('spin');
+      const emb = refs.embryo; setTimeout(() => emb.classList.remove('spin'), 850);
+    } else {
+      refs.jump.classList.remove('jump'); void refs.jump.getBoundingClientRect(); refs.jump.classList.add('jump');
+    }
+    applyDecay();
+    state.joy = clamp(state.joy + CFG.petJoy * mod('pet'));
+    if (now - lastPetXp > 120000) { addXp(CFG.xp.pet); lastPetXp = now; }
+    render(); save();
+    const p = toScene(look.mouthPt.x, look.mouthPt.y - 60);
+    spawn('💚', p.x, p.y, (x, y) => [
+      { transform: `translate(${x}px,${y}px) scale(.4)`, opacity: 1 },
+      { transform: `translate(${x + (Math.random() - .5) * 60}px,${y - 70}px) scale(1.2)`, opacity: 0 },
+    ], { duration: 1000, easing: 'ease-out' }, 24);
+    if (st.id === 'egg') say(pick(['Тук-тук… 🥚', 'Скоро вылуплюсь!', '…шевелится 💚']), 1400);
+    else if (state.hunger < 30) say(st.water ? 'Буль… кушать хочу 🥺' : 'Ква... кушать хочу 🥺');
+    else if (state.clean < 30) say(st.water ? 'Вода мутная 🥺' : 'Помой меня 🥺');
+    else if (st.water) say(pick(['Буль!', 'Буль-буль!', 'Плюх! 💚']), 1200);
+    else say(pick(['Ква!', 'Ква-ква!', 'Кваааа 💚', 'Хи-хи!']), 1200);
+    checkGrowth();
+  }
+
+  // ================= Шторка: энциклопедия и выбор =================
+  let sheetOpen = false, sheetLocked = false;
+  function openSheet(title, sub, bodyHtml, footHtml, locked) {
+    $('sheetTitle').textContent = title;
+    $('sheetSub').textContent = sub || '';
+    $('sheetBody').innerHTML = bodyHtml;
+    $('sheetFoot').innerHTML = footHtml || '';
+    $('sheetClose').style.visibility = locked ? 'hidden' : 'visible';
+    $('sheetBody').scrollTop = 0;
+    $('sheet').classList.add('open');
+    sheetOpen = true; sheetLocked = !!locked;
+  }
+  function closeSheet() { $('sheet').classList.remove('open'); sheetOpen = false; }
+  $('sheetClose').addEventListener('click', closeSheet);
+  $('sheet').addEventListener('click', e => {
+    if (e.target === $('sheet') && !sheetLocked) closeSheet();
+    const a = e.target.closest('[data-href]');
+    if (a) { e.preventDefault(); openLink(a.dataset.href); }
+  });
+
+  const credit = b => `<div class="credit">Фото: ${b.author}, ${b.lic} · <a href="#" data-href="${pageUrl(b.file)}">Wikimedia Commons</a></div>`;
+
+  function openBook() {
+    haptic.tap();
+    const cur = stageIdx();
+    const ids = STAGES.map(s => s.id).concat(Object.keys(SPECIES));
+    const html = ids.map((id, i) => {
+      const b = BOOK[id], isSpecies = i >= STAGES.length;
+      const unlocked = isSpecies ? cur >= 4 || !!state.species : i <= cur;
+      const isNow = isSpecies ? state.species === id : (!state.species && i === cur);
+      const tag = isSpecies ? `<span class="chip ${isNow ? 'now' : ''}">${SPECIES[id].trait}${isNow ? ' · это ты' : ''}</span>`
+                            : `<span class="chip ${isNow ? 'now' : ''}">Стадия ${i + 1}${isNow ? ' · сейчас' : ''}</span>`;
+      return `<div class="entry ${unlocked ? '' : 'locked'}">
+        <img src="${photoUrl(b.file)}" alt="${b.title}" loading="lazy">
+        <div class="txt">
+          <h3>${unlocked ? b.title : '🔒 Пока не открыто'}<span>${isSpecies ? 'взрослая форма' : ''}</span></h3>
+          ${unlocked ? `<i>${b.latin}</i>` : ''}
+          ${tag}
+          <p>${unlocked ? b.text : (isSpecies ? 'Откроется, когда жаба подрастёт до молодой.' : 'Расти дальше, чтобы узнать, что будет.')}</p>
+          ${unlocked ? credit(b) : ''}
+        </div></div>`;
+    }).join('');
+    openSheet('📖 Энциклопедия', 'Настоящие виды и стадии развития', html);
+  }
+
+  function openChoice() {
+    const opts = Object.entries(SPECIES).map(([id, s]) => `
+      <div class="opt" data-id="${id}">
+        <img src="${photoUrl(BOOK[id].file, 360)}" alt="${s.name}">
+        <div class="txt"><b>${s.name}</b><i>${s.latin}</i><span class="chip">${s.trait}</span><p>${s.bonus}</p></div>
+      </div>`).join('');
+    const credits = Object.keys(SPECIES).map(id => `${BOOK[id].author} (${BOOK[id].lic})`).join(', ');
+    openSheet('✨ Кем ты станешь?', 'Твоя жаба выросла. Выбор навсегда!',
+      `<div class="choice">${opts}</div><div class="entry"><div class="txt"><div class="credit" style="margin:0">Фото с Wikimedia Commons: ${credits}</div></div></div>`,
+      '<button class="wide-btn" id="btnChoose" disabled>Выбери вид</button>', true);
+    let sel = null;
+    $('sheetBody').querySelectorAll('.opt').forEach(el => el.addEventListener('click', () => {
+      sel = el.dataset.id; haptic.tap();
+      $('sheetBody').querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o === el));
+      $('btnChoose').disabled = false;
+      $('btnChoose').textContent = 'Стать: ' + SPECIES[sel].name;
+    }));
+    $('btnChoose').addEventListener('click', () => {
+      if (!sel) return;
+      state.species = sel;
+      save(true);
+      closeSheet();
+      setTimeout(checkGrowth, 300);
+    });
+  }
+
+  btnFeed.addEventListener('click', feed);
+  btnWash.addEventListener('click', wash);
+  svg.addEventListener('click', pet);
+  $('btnBook').addEventListener('click', openBook);
+
+  // ================= Цикл =================
+  applyDecay();
+  buildCreature();
+  render();
+  save();
+  const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  setTimeout(() => say(user ? `Привет, ${user.first_name}! 💚` : (stage().water ? 'Буль! Привет! 💚' : 'Ква! Привет! 💚'), 2200), 400);
+  setTimeout(checkGrowth, 600);
+
+  setInterval(() => { if (!busy) { applyDecay(); render(); save(); checkGrowth(); } }, 1000);
+  let nag = 0;
+  setInterval(() => {
+    if (busy || speech.classList.contains('show') || stage().id === 'egg') return;
+    if (state.hunger < 30 && nag++ % 2 === 0) say(stage().water ? 'Буль… хочу водорослей 🌿' : 'Ква... хочу мушку 🦟');
+    else if (state.clean < 30) say(stage().water ? 'Вода мутная 🤢' : 'Я вся в тине 🤢');
+  }, 20000);
+  document.addEventListener('visibilitychange', () => { applyDecay(); save(true); if (!document.hidden) render(); });
+})();
+</script>
+</body>
+</html>
