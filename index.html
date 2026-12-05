@@ -26,6 +26,19 @@
   .sub { font-size: 13px; color: var(--hint); margin-top: 2px; }
   .hright { display: flex; align-items: center; gap: 10px; }
   .age { font-size: 12px; color: var(--hint); text-align: right; line-height: 1.35; }
+  .coin { display: inline-block; flex: none; width: 16px; height: 16px; border-radius: 50%; position: relative; vertical-align: -3px;
+    background: radial-gradient(circle at 35% 30%, #fff6b0, #ffd23a 45%, #d99a00); box-shadow: inset 0 0 0 1.5px #c08400; }
+  .coin::after { content: ""; position: absolute; inset: 3.5px; border-radius: 50%; border: 1.5px solid rgba(160,100,0,.5); }
+  .coins { display: flex; align-items: center; gap: 6px; background: var(--card); padding: 0 11px; height: 40px; border-radius: 12px;
+    font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .coins.bump { animation: bump .45s; }
+  .coins.short { animation: shake .4s; color: #e0412b; }
+  @keyframes bump { 40% { transform: scale(1.2); } }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .price { display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,.16); padding: 3px 8px; border-radius: 99px; font-size: 13px; }
+  .price .coin { width: 13px; height: 13px; }
+  .price .coin::after { inset: 3px; border-width: 1px; }
+  .flycoin { position: absolute; left: 0; top: 0; margin: -9px; width: 18px; height: 18px; pointer-events: none; z-index: 3; }
   .icon-btn { width: 40px; height: 40px; border-radius: 12px; border: 0; background: var(--card); font-size: 20px; cursor: pointer;
     box-shadow: 0 2px 8px rgba(0,0,0,.08); }
 
@@ -148,6 +161,19 @@
   .chip { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: rgba(63,163,77,.15); color: #2f8a3c; margin-top: 6px; }
   .now { background: rgba(255,138,61,.18); color: #d4651a; }
 
+  @media (max-width: 400px) { .age { display: none; } }
+  .lb { background: var(--card); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .lb-row { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid rgba(127,127,127,.12); }
+  .lb-row:last-child { border-bottom: 0; }
+  .lb-row.me { background: rgba(63,163,77,.15); }
+  .lb-place { font-weight: 800; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .lb-name { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb-sub { font-size: 12px; color: var(--hint); }
+  .lb-xp { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+  .lb-xp small { display: block; font-size: 11px; font-weight: 500; color: var(--hint); }
+  .lb-me { background: var(--card); border-radius: 16px; padding: 12px 14px; font-size: 14px; line-height: 1.45; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .lb-me b { font-size: 18px; }
+
   .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .opt { background: var(--card); border-radius: 16px; overflow: hidden; border: 3px solid transparent; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.06); transition: border-color .15s, transform .15s; }
   .opt.sel { border-color: var(--accent); transform: scale(1.02); }
@@ -167,6 +193,8 @@
     </div>
     <div class="hright">
       <div class="age" id="age"></div>
+      <div class="coins" id="coins" title="Монетки"><span class="coin"></span><span id="coinVal">0</span></div>
+      <button class="icon-btn" id="btnBoard" title="Рейтинг">🏆</button>
       <button class="icon-btn" id="btnBook" title="Энциклопедия">📖</button>
     </div>
   </header>
@@ -191,7 +219,7 @@
   </section>
 
   <section class="actions">
-    <button class="btn feed" id="btnFeed"><span class="ico" id="icoFeed">🦟</span><span id="lblFeed">Покормить</span></button>
+    <button class="btn feed" id="btnFeed"><span class="ico" id="icoFeed">🦟</span><span id="lblFeed">Кормить</span><span class="price"><span class="coin"></span><span id="feedPrice">5</span></span></button>
     <button class="btn wash" id="btnWash"><span class="ico">🧽</span><span id="lblWash">Помыть</span></button>
   </section>
 </div>
@@ -208,7 +236,9 @@
 (() => {
   // ================= Настройки =================
   const params = new URLSearchParams(location.search);
-  const SPEED = Number(params.get('speed')) || 1;   // ?speed=60 — ускорить время для тестов
+  // Тестовые параметры работают только локально, на опубликованном сайте их нет
+  const DEBUG = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const SPEED = (DEBUG && Number(params.get('speed'))) || 1;   // ?speed=60 — ускорить время для тестов
   const CFG = {
     hungerPerHour: 12,   // сытость падает до нуля примерно за 8 часов
     cleanPerHour: 8,     // чистота — примерно за 12 часов
@@ -217,8 +247,17 @@
     feedAmount: 25,
     petJoy: 8,
     xp: { feed: 15, wash: 10, washEgg: 25, pet: 3 },
+    // Монетки
+    startCoins: 20,
+    coinsPerHour: 3,       // жаба приносит, пока настроение ≥ 30
+    offlineCoinHours: 12,  // пока игра закрыта, копится не больше чем за 12 часов
+    price: { water: 3, land: 5 },   // водоросли / мухи
+    stageBonus: 15,        // награда за новую стадию
+    speciesBonus: 30,      // награда за выбор вида
   };
   const KEY = 'frog-tamagotchi-v1';
+  // Сервер рейтинга (Cloudflare Worker, папка frog-leaderboard). Пустая строка — рейтинг выключен.
+  const LEADERBOARD_API = 'https://frog-leaderboard.frog-leaderboard.workers.dev';
 
   // ================= Развитие =================
   // Стадии — жизненный цикл обыкновенной жабы (Bufo bufo)
@@ -294,19 +333,21 @@
 
   // ================= Состояние =================
   const clamp = v => Math.max(0, Math.min(100, v));
-  const fresh = () => ({ name: 'Квакуша', hunger: 100, clean: 80, joy: 60, xp: 0, species: null,
+  const fresh = () => ({ name: 'Квакуша', hunger: 100, clean: 80, joy: 60, xp: 0, species: null, coins: CFG.startCoins,
                          born: Date.now(), last: Date.now(), fed: 0, washed: 0 });
   const store = {   // localStorage может быть недоступен (некоторые WebView) — не падаем
     get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
     del: k => { try { localStorage.removeItem(k); } catch (e) {} },
   };
-  const reset = !!params.get('reset');
+  const reset = DEBUG && !!params.get('reset');
   if (reset) store.del(KEY);
   let state;
   try { state = JSON.parse(store.get(KEY)) || fresh(); } catch (e) { state = fresh(); }
   if (typeof state.xp !== 'number') { state.xp = 0; state.species = null; }   // старое сохранение
-  if (params.get('xp')) state.xp = Number(params.get('xp')) || 0;            // ?xp=750 — для тестов
+  if (typeof state.coins !== 'number') state.coins = CFG.startCoins;          // сохранение до монеток
+  if (DEBUG && params.get('coins')) state.coins = Number(params.get('coins')) || 0;   // ?coins=100 — для тестов
+  if (DEBUG && params.get('xp')) state.xp = Number(params.get('xp')) || 0;            // ?xp=750 — для тестов
   const localSavedAt = state.last;
 
   const mod = k => (state.species && SPECIES[state.species].mods[k]) || 1;
@@ -325,6 +366,7 @@
     const now = Date.now();
     const h = (now - state.last) / 3.6e6 * SPEED;
     if (mood() >= 50) state.xp += h * CFG.xpPerHour;
+    if (mood() >= 30) state.coins += Math.min(h, CFG.offlineCoinHours) * CFG.coinsPerHour;
     state.hunger = stage().id === 'egg' ? 100 : clamp(state.hunger - h * CFG.hungerPerHour * mod('hunger'));
     state.clean  = clamp(state.clean - h * CFG.cleanPerHour * mod('clean'));
     state.joy    = clamp(state.joy   - h * CFG.joyPerHour   * mod('joy'));
@@ -565,7 +607,26 @@
   const $ = id => document.getElementById(id);
   const scene = $('scene'), svg = $('frog'), speech = $('speech');
   const btnFeed = $('btnFeed'), btnWash = $('btnWash');
-  let look, refs = {}, builtFor = null;
+  let look, refs = {}, builtFor = null, shownCoins = null;
+
+  // монетка вылетает из жабы и летит к счётчику
+  function gainCoinFx() {
+    const box = $('coins');
+    box.classList.remove('bump', 'short'); void box.offsetWidth; box.classList.add('bump');
+    if (!look || !refs.scaleG) return;
+    const p = toScene(look.mouthPt.x, look.mouthPt.y - 40);
+    const r = scene.getBoundingClientRect(), t = box.getBoundingClientRect();
+    const tx = t.left + 18 - r.left, ty = t.top + 20 - r.top;
+    const d = document.createElement('div');
+    d.className = 'coin flycoin';
+    scene.appendChild(d);
+    d.animate([
+      { transform: `translate(${p.x}px,${p.y}px) scale(.3)`, opacity: 0 },
+      { transform: `translate(${p.x}px,${p.y - 45}px) scale(1.25)`, opacity: 1, offset: .35 },
+      { transform: `translate(${tx}px,${ty}px) scale(.8)`, opacity: .9 },
+    ], { duration: 1000, easing: 'ease-in', fill: 'forwards' });
+    setTimeout(() => d.remove(), 1100);
+  }
 
   function buildCreature() {
     const st = stage();
@@ -576,6 +637,8 @@
     builtFor = st.id;
     scene.classList.toggle('under', !!st.water);
     $('icoFeed').textContent = st.water ? '🌿' : '🦟';
+    $('feedPrice').textContent = st.water ? CFG.price.water : CFG.price.land;
+    $('feedPrice').parentNode.style.display = st.id === 'egg' ? 'none' : '';
     btnFeed.classList.toggle('off', st.id === 'egg');
     $('lblWash').textContent = st.water ? 'Чистить воду' : 'Помыть';
   }
@@ -592,6 +655,7 @@
     if (st.id === 'egg') return state.clean < 40 ? 'Вода мутная 🤢' : 'Развивается… 🥚';
     if (state.hunger < 20) return 'Очень голодна 😩';
     if (state.clean < 20)  return st.water ? 'Вода совсем мутная 🤢' : 'Вся в тине 🤢';
+    if (state.hunger < 45 && state.coins < (st.water ? CFG.price.water : CFG.price.land)) return 'Голодна, копит монетки 🥺';
     if (state.hunger < 45) return st.water ? 'Хочет водорослей 🌿' : 'Хочет кушать 🦟';
     if (state.clean < 45)  return st.water ? 'Пора почистить воду 🧼' : 'Пора помыться 🧼';
     if (m > 80) return 'Счастлива 🥰';
@@ -626,10 +690,13 @@
     refs.mud.setAttribute('opacity', ((100 - state.clean) / 100 * 0.95).toFixed(2));
     const d = m > 65 ? look.mouths.happy : m > 35 ? look.mouths.neutral : look.mouths.sad;
     if (d) refs.mouth.setAttribute('d', d);
+    const c = Math.floor(state.coins);
+    if (shownCoins !== null && c > shownCoins) gainCoinFx();
+    if (c !== shownCoins) { $('coinVal').textContent = c; shownCoins = c; }
     $('name').textContent = state.name;
     $('status').textContent = st.name + ' · ' + statusText(m, st);
     const days = Math.floor((Date.now() - state.born) / 864e5 * SPEED);
-    $('age').innerHTML = `${days} ${plural(days, 'день', 'дня', 'дней')}<br>🦟 ${state.fed} · 🧼 ${state.washed}`;
+    $('age').innerHTML = `${days}<br>${plural(days, 'день', 'дня', 'дней')}`;
   }
 
   // ================= Анимация =================
@@ -722,10 +789,13 @@
       await sleep(250);
       buildCreature();
       svg.classList.remove('pop'); void svg.getBoundingClientRect(); svg.classList.add('pop');
+      const bonus = st.adult ? CFG.speciesBonus : CFG.stageBonus;
+      state.coins += bonus;
       render();
       haptic.ok();
-      say(st.adult ? `Я стала: ${st.name}! 🎉` : `Я подросла! Теперь я — ${st.name.toLowerCase()} 🎉`, 2600);
+      say(st.adult ? `Я стала: ${st.name}! +${bonus} монет 🎉` : `Я подросла! +${bonus} монет 🎉`, 2600);
       save(true);
+      submitScore(true);
       growing = false;
     }
     if (readyToChoose() && !sheetOpen) openChoice();
@@ -771,7 +841,15 @@
     const st = stage();
     if (st.id === 'egg') { say('Икринки ещё не едят 🥚 Почисти воду!'); haptic.warn(); return; }
     if (state.hunger >= (state.species === 'rogatka' ? 97 : 90)) { say('Я сыта! 🫃'); haptic.warn(); return; }
+    const price = st.water ? CFG.price.water : CFG.price.land;
+    if (state.coins < price) {
+      const box = $('coins'); box.classList.remove('bump', 'short'); void box.offsetWidth; box.classList.add('short');
+      const wait = Math.ceil((price - state.coins) / CFG.coinsPerHour * 60);
+      say(`Не хватает монеток 🥺 Ещё ~${wait} мин`, 2400); haptic.warn(); return;
+    }
     setBusy(true); haptic.tap();
+    state.coins -= price;
+    render();
     if (st.water) await feedAquatic(); else await feedFly();
 
     svg.classList.add('chew');
@@ -937,7 +1015,55 @@
     });
   }
 
+  // ================= Рейтинг =================
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const inTelegram = () => !!(tg && tg.initData);
+  let lastSubmit = 0;
+
+  async function submitScore(force) {   // отправляем свой опыт; сервер проверяет подпись Telegram
+    if (!LEADERBOARD_API || !inTelegram()) return null;
+    if (!force && Date.now() - lastSubmit < 5 * 60 * 1000) return null;
+    lastSubmit = Date.now();
+    try {
+      const r = await fetch(LEADERBOARD_API + '/score', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: tg.initData, xp: Math.floor(state.xp), species: state.species }),
+      });
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
+  }
+
+  function formLabel(xp, species) {
+    if (species && SPECIES[species]) return SPECIES[species].name + ' · ур. ' + (1 + Math.floor(Math.max(0, xp - CHOICE_XP) / LEVEL_XP));
+    let name = STAGES[0].name; STAGES.forEach(s => { if (xp >= s.xp) name = s.name; });
+    return name;
+  }
+
+  async function openBoard() {
+    haptic.tap();
+    if (!LEADERBOARD_API) { openSheet('🏆 Рейтинг', '', '<div class="lb-me">Рейтинг скоро появится!</div>'); return; }
+    openSheet('🏆 Рейтинг', 'Лучшие жабы по опыту', '<div class="lb-me">Загружаю…</div>');
+    let data = await submitScore(true);
+    if (!data) {
+      try { const r = await fetch(LEADERBOARD_API + '/top'); data = r.ok ? await r.json() : null; } catch (e) {}
+    }
+    if (!sheetOpen || $('sheetTitle').textContent !== '🏆 Рейтинг') return;
+    if (!data) { $('sheetBody').innerHTML = '<div class="lb-me">Не удалось загрузить рейтинг 😔 Проверь интернет и попробуй ещё раз.</div>'; return; }
+    const medal = i => ['🥇', '🥈', '🥉'][i] || (i + 1);
+    const rows = data.top.length ? data.top.map((p, i) => `
+      <div class="lb-row ${p.me ? 'me' : ''}">
+        <div class="lb-place">${medal(i)}</div>
+        <div style="min-width:0"><div class="lb-name">${esc(p.name)}${p.me ? ' (ты)' : ''}</div><div class="lb-sub">${esc(formLabel(p.xp, p.species))}</div></div>
+        <div class="lb-xp">${p.xp}<small>опыта</small></div>
+      </div>`).join('') : '<div class="lb-row"><div></div><div class="lb-sub">Пока никого нет — будь первым!</div><div></div></div>';
+    const me = data.me
+      ? `<div class="lb-me">Ты на <b>${data.me.rank}</b> месте из ${data.total} · ${data.me.xp} опыта</div>`
+      : `<div class="lb-me">${inTelegram() ? 'Не удалось отправить твой результат — попробуй позже.' : 'Открой игру в Telegram, чтобы попасть в рейтинг.'} Всего игроков: ${data.total}</div>`;
+    $('sheetBody').innerHTML = me + `<div class="lb">${rows}</div>`;
+  }
+
   btnFeed.addEventListener('click', feed);
+  $('btnBoard').addEventListener('click', openBoard);
   btnWash.addEventListener('click', wash);
   svg.addEventListener('click', pet);
   $('btnBook').addEventListener('click', openBook);
@@ -950,6 +1076,8 @@
   const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   setTimeout(() => say(user ? `Привет, ${user.first_name}! 💚` : (stage().water ? 'Буль! Привет! 💚' : 'Ква! Привет! 💚'), 2200), 400);
   setTimeout(checkGrowth, 600);
+  setTimeout(() => submitScore(true), 3000);
+  setInterval(() => submitScore(false), 60 * 1000);   // сама отправка — не чаще раза в 5 минут
 
   setInterval(() => { if (!busy) { applyDecay(); render(); save(); checkGrowth(); } }, 1000);
   let nag = 0;
