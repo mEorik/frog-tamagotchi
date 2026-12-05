@@ -1090,8 +1090,9 @@
   function gShoot(g, px, py) {
     if (g.tongue || g.phase !== 'play') return;
     let dx = px - g.x, dy = Math.min(-30, py - g.mouthY);
-    const d = Math.hypot(dx, dy);
-    g.tongue = { ux: dx / d, uy: dy / d, len: Math.min(g.reach, d + 40), cur: 0, out: true, hooked: [] };
+    const d = Math.hypot(dx, dy), len = Math.min(g.reach, d + 40);
+    // кончик летит в точку на экране, даже если жаба бежит; основание — у рта
+    g.tongue = { ax: g.x + dx / d * len, ay: g.mouthY + dy / d * len, len, cur: 0, out: true, hooked: [] };
   }
   function gHit(g, b, T) {
     if (b.kind === 'bee') {
@@ -1128,11 +1129,13 @@
 
     const T = g.tongue;
     if (T) {
-      const sp = CFG.game.tongueSpeed / mod('fly'), prev = T.cur;
+      const sp = CFG.game.tongueSpeed / mod('fly');
       if (T.out) { T.cur += sp * dt; if (T.cur >= T.len) { T.cur = T.len; T.out = false; } }
       else T.cur -= sp * 1.3 * dt;
-      const c = Math.max(0, T.cur);
-      const ax = g.x + T.ux * prev, ay = g.mouthY + T.uy * prev, bx = g.x + T.ux * c, by = g.mouthY + T.uy * c;
+      const k = Math.max(0, T.cur) / T.len;
+      const bx = g.x + (T.ax - g.x) * k, by = g.mouthY + (T.ay - g.mouthY) * k;
+      const ax = T.lx != null ? T.lx : g.x, ay = T.ly != null ? T.ly : g.mouthY;   // где кончик был в прошлом кадре
+      T.lx = bx; T.ly = by;
       if (g.phase === 'play') for (const b of g.bugs) if (!b.caught && !b.flee && segDist(b.x, b.y, ax, ay, bx, by) < 24) gHit(g, b, T);
       if (T.cur <= 0) { T.hooked.forEach(b => b.gone = true); g.tongue = null; }
     }
@@ -1168,7 +1171,7 @@
 
     const T = g.tongue;
     if (T && T.cur > 0) {
-      const ox = g.x, oy = g.mouthY - hop, bx = ox + T.ux * T.cur, by = oy + T.uy * T.cur;
+      const k = T.cur / T.len, ox = g.x, oy = g.mouthY - hop, bx = ox + (T.ax - ox) * k, by = oy + (T.ay - oy) * k;
       c.strokeStyle = '#e8667f'; c.lineWidth = Math.max(6, g.fw * .055); c.lineCap = 'round';
       c.beginPath(); c.moveTo(ox, oy); c.lineTo(bx, by); c.stroke();
       c.fillStyle = '#d94d6a'; c.beginPath(); c.arc(bx, by, c.lineWidth * .9, 0, 7); c.fill();
