@@ -24,7 +24,7 @@
   header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .name { font-size: 22px; font-weight: 800; letter-spacing: -.3px; }
   .sub { font-size: 13px; color: var(--hint); margin-top: 2px; }
-  .hright { display: flex; align-items: center; gap: 10px; }
+  .hright { display: flex; align-items: center; gap: 7px; }
   .age { font-size: 12px; color: var(--hint); text-align: right; line-height: 1.35; }
   .coin { display: inline-block; flex: none; width: 16px; height: 16px; border-radius: 50%; position: relative; vertical-align: -3px;
     background: radial-gradient(circle at 35% 30%, #fff6b0, #ffd23a 45%, #d99a00); box-shadow: inset 0 0 0 1.5px #c08400; }
@@ -39,7 +39,7 @@
   .price .coin { width: 13px; height: 13px; }
   .price .coin::after { inset: 3px; border-width: 1px; }
   .flycoin { position: absolute; left: 0; top: 0; margin: -9px; width: 18px; height: 18px; pointer-events: none; z-index: 3; }
-  .icon-btn { width: 40px; height: 40px; border-radius: 12px; border: 0; background: var(--card); font-size: 20px; cursor: pointer;
+  .icon-btn { width: 38px; height: 40px; border-radius: 12px; border: 0; background: var(--card); font-size: 20px; cursor: pointer;
     box-shadow: 0 2px 8px rgba(0,0,0,.08); }
 
   .stats { background: var(--card); border-radius: 16px; padding: 10px 12px; display: grid; gap: 7px;
@@ -220,6 +220,19 @@
   .g-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .wide-btn.alt { background: #e3ebe0; color: #1d2b1a; }
 
+  /* ---------- Магазин ---------- */
+  .shop-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .shop-tab { border: 0; height: 38px; border-radius: 12px; background: rgba(127,127,127,.14); color: var(--text); font-family: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .shop-tab.sel { background: var(--accent); color: #fff; }
+  .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .shop-item { background: var(--card); border-radius: 16px; padding: 12px 10px 10px; display: grid; gap: 4px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,.06); border: 2px solid transparent; }
+  .shop-item.on { border-color: var(--accent); }
+  .shop-ico { font-size: 40px; line-height: 1.1; }
+  .shop-item b { font-size: 14px; }
+  .shop-item > span { font-size: 12px; color: var(--hint); min-height: 30px; }
+  .shop-item .wide-btn { height: 38px; font-size: 14px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px; }
+  .shop-item .g-btns { gap: 6px; }
+
   /* ---------- Бои ---------- */
   .battle { position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; gap: 10px; max-width: 520px; margin: 0 auto;
     padding: calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
@@ -277,6 +290,7 @@
       <div class="age" id="age"></div>
       <div class="coins" id="coins" title="Монетки"><span class="coin"></span><span id="coinVal">0</span></div>
       <button class="icon-btn" id="btnBoard" title="Рейтинг">🏆</button>
+      <button class="icon-btn" id="btnShop" title="Магазин">🛒</button>
       <button class="icon-btn" id="btnBook" title="Энциклопедия">📖</button>
     </div>
   </header>
@@ -483,6 +497,8 @@
   function migrate(s) {   // старые сохранения
     if (typeof s.xp !== 'number') { s.xp = 0; s.species = null; }
     if (typeof s.coins !== 'number') s.coins = CFG.startCoins;
+    if (!Array.isArray(s.owned)) s.owned = [];
+    if (!s.items || typeof s.items !== 'object') s.items = {};
     return s;
   }
   let state;
@@ -527,7 +543,9 @@
       b = {}; for (const k in STAT_LEVEL) b[k] = STAT_BASE.adult[k] + STAT_LEVEL[k] * (L - 1);
       m = SPECIES[state.species].stats;
     }
-    const r = {}; for (const k in m) r[k] = Math.max(1, Math.round(b[k] * m[k]));
+    const r = {}; for (const k in m) r[k] = Math.round(b[k] * m[k]);
+    [HATS[state.hat], WEAPONS[state.weapon]].forEach(g => { if (g) for (const k in g.bonus) r[k] += g.bonus[k]; });   // снаряжение
+    for (const k in r) r[k] = Math.max(1, r[k]);
     return r;
   }
   const maxHp = () => { const s = stats(); return s ? s.hp : 0; };
@@ -718,6 +736,7 @@
         <line id="tongue" x1="100" y1="116" x2="100" y2="116" stroke="#e8667f" stroke-width="7" stroke-linecap="round" visibility="hidden"/>
         <path id="mouth" d="M${100 - mw} 106 Q100 130 ${100 + mw} 106" stroke="#1d2a10" stroke-width="2.6" fill="none" stroke-linecap="round"/>
         ${eyeSvg('eyeL', L, p)}${eyeSvg('eyeR', R, p)}
+        ${p.hat && HATS[p.hat] ? `<g class="hat" transform="translate(100 ${HAT_Y})">${HATS[p.hat].svg}</g>` : ''}
         <g id="mud" opacity="0">
           <ellipse cx="70" cy="132" rx="10" ry="6" fill="#6e4a2a"/><ellipse cx="132" cy="112" rx="12" ry="7" fill="#6e4a2a"/>
           <ellipse cx="104" cy="152" rx="8" ry="5" fill="#5e3f22"/><ellipse cx="150" cy="58" rx="6" ry="5" fill="#6e4a2a"/>
@@ -786,7 +805,7 @@
     if (st.id === 'egg') return eggSvg();
     if (st.id === 'tadpole') return tadpoleSvg(false);
     if (st.id === 'legs') return tadpoleSvg(true);
-    return frogSvg(LOOKS[st.id]);
+    return frogSvg(Object.assign({}, LOOKS[st.id], { hat: state.hat }));
   }
 
   // ================= DOM =================
@@ -1162,7 +1181,7 @@
   }
 
   function frogSpriteUrl() {   // своя жаба крупным планом, без листа кувшинки
-    const p = Object.assign({}, LOOKS[stage().id], { scale: 1 });
+    const p = Object.assign({}, LOOKS[stage().id], { scale: 1, hat: state.hat });
     const body = frogSvg(p).svg.replace(PAD, '')
       .replace('id="mud" opacity="0"', `id="mud" opacity="${((100 - state.clean) / 100 * .95).toFixed(2)}"`);
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
@@ -1476,6 +1495,146 @@
   window.addEventListener('resize', () => { if (gm) gGeo(gm); });
   if (DEBUG) window.__hunt = () => gm;   // для локальных тестов
 
+  // ================= Магазин: шляпы, оружие, предметы =================
+  // Шляпы видно на жабе (с жабёнка). Шляпа и оружие дают бонусы к характеристикам; предметы — расходные.
+  const HAT_Y = 52;   // шляпа сидит на макушке между глаз (координаты рисунка жабы)
+  const HATS = {
+    cap:    { ico: '🧢', name: 'Кепка',             price: 25,  bonus: { spd: 1 },
+              svg: `<path d="M-25 0 Q-25 -27 0 -28 Q25 -27 25 0 Z" fill="#e0412b"/><path d="M-25 0 Q-25 -27 0 -28 Q-8 -20 -10 0 Z" fill="#fff" opacity=".18"/>
+                    <path d="M8 -3 Q38 -6 47 3 Q30 7 8 3 Z" fill="#a82a17"/><circle cx="0" cy="-28" r="3" fill="#a82a17"/>` },
+    wreath: { ico: '🌸', name: 'Венок из кувшинок', price: 40,  bonus: { hp: 10 },
+              svg: `<path d="M-32 0 Q0 -14 32 0" stroke="#3f8f3a" stroke-width="5" fill="none" stroke-linecap="round"/>
+                    ${[-28, -14, 0, 14, 28].map((x, i) => `<g transform="translate(${x} ${-Math.round(7 - Math.abs(x) / 5)})">${[0, 72, 144, 216, 288].map(a => `<ellipse rx="3.4" ry="7" transform="rotate(${a}) translate(0 -5)" fill="${i % 2 ? '#fff4fa' : '#ff9ac1'}" stroke="#e86a9c" stroke-width=".6"/>`).join('')}<circle r="3" fill="#ffd23a"/></g>`).join('')}` },
+    tophat: { ico: '🎩', name: 'Цилиндр',           price: 60,  bonus: { hp: 5, arm: 1 },
+              svg: `<ellipse cx="0" cy="-2" rx="34" ry="6" fill="#1b1b1f"/><rect x="-20" y="-46" width="40" height="44" rx="4" fill="#26262c"/>
+                    <rect x="-20" y="-14" width="40" height="7" fill="#c0392b"/><rect x="-16" y="-44" width="7" height="30" rx="3" fill="#fff" opacity=".1"/>` },
+    wizard: { ico: '🧙', name: 'Колпак волшебника', price: 90,  bonus: { dmg: 2 },
+              svg: `<path d="M-27 -1 L10 -68 L27 -1 Z" fill="#5b3fc4"/><path d="M-27 -1 L10 -68 L-4 -1 Z" fill="#fff" opacity=".12"/>
+                    <ellipse cx="0" cy="-1" rx="36" ry="6" fill="#4a31a6"/><path d="M10 -68 l2 5 5 1 -4 3 1 5 -4 -3 -4 3 1 -5 -4 -3 5 -1z" fill="#ffd23a"/>
+                    <circle cx="-6" cy="-22" r="2.2" fill="#ffd23a"/><circle cx="8" cy="-34" r="1.8" fill="#ffd23a"/><circle cx="12" cy="-14" r="1.6" fill="#ffd23a"/>` },
+    helmet: { ico: '⛑️', name: 'Шлем рыцаря',       price: 120, bonus: { hp: 5, arm: 3, spd: -1 },
+              svg: `<path d="M-30 2 Q-30 -36 0 -37 Q30 -36 30 2 Z" fill="#9aa4b1"/><path d="M-30 2 Q-30 -36 0 -37 Q-14 -26 -16 2 Z" fill="#fff" opacity=".25"/>
+                    <rect x="-31" y="-4" width="62" height="7" rx="2" fill="#6f7987"/><rect x="-3" y="-37" width="6" height="34" fill="#7d8794"/>
+                    <path d="M0 -37 Q14 -58 34 -52 Q18 -48 6 -36 Z" fill="#e0412b"/>` },
+    crown:  { ico: '👑', name: 'Корона',            price: 200, bonus: { hp: 10, dmg: 1, spd: 1, arm: 1 },
+              svg: `<path d="M-25 0 L-27 -26 L-13 -12 L0 -32 L13 -12 L27 -26 L25 0 Z" fill="#ffc928" stroke="#c08400" stroke-width="1.5" stroke-linejoin="round"/>
+                    <rect x="-25" y="-6" width="50" height="6" fill="#e0a800"/><circle cx="0" cy="-15" r="3.6" fill="#e0412b"/>
+                    <circle cx="-14" cy="-3" r="2.4" fill="#3a8dff"/><circle cx="14" cy="-3" r="2.4" fill="#2f9a3c"/>
+                    <circle cx="-27" cy="-26" r="2.6" fill="#ffe680"/><circle cx="0" cy="-32" r="2.6" fill="#ffe680"/><circle cx="27" cy="-26" r="2.6" fill="#ffe680"/>` },
+  };
+  const WEAPONS = {
+    thorn:   { ico: '🌵', name: 'Колючка',      price: 20,  bonus: { dmg: 2 } },
+    bone:    { ico: '🦴', name: 'Косточка',     price: 50,  bonus: { dmg: 4 } },
+    dagger:  { ico: '🗡️', name: 'Кинжал',       price: 100, bonus: { dmg: 6 } },
+    trident: { ico: '🔱', name: 'Трезубец',     price: 180, bonus: { dmg: 9, spd: 1 } },
+    zap:     { ico: '⚡', name: 'Электроязык',  price: 300, bonus: { dmg: 12, spd: 2 } },
+  };
+  const ITEMS = {
+    potion:  { ico: '🧪', name: 'Зелье здоровья', price: 12, text: '+50% здоровья' },
+    grub:    { ico: '🐛', name: 'Жирная гусеница', price: 8, text: 'Сытость +60' },
+    soap:    { ico: '🧼', name: 'Душистое мыло',  price: 6,  text: 'Чистота 100, настроение +20' },
+    grow:    { ico: '🌱', name: 'Витамины роста', price: 40, text: '+50 опыта' },
+    ticket:  { ico: '🎟️', name: 'Билет на охоту', price: 15, text: 'Награда за охоту доступна сразу' },
+  };
+  const owns = id => (state.owned || []).includes(id);
+  const bonusText = b => Object.keys(b).map(k => `${STAT_INFO[k].ico}${b[k] > 0 ? '+' : '−'}${Math.abs(b[k])}`).join(' ');
+  let shopTab = 'hats';
+
+  function useItem(id) {
+    applyDecay();
+    const st = stage();
+    const no = t => { say(t, 2200); haptic.warn(); return false; };
+    if (id === 'potion') {
+      if (!stats()) return no('Головастику зелье не нужно 🌿');
+      if (state.hp >= maxHp()) return no('Здоровье и так полное ❤️');
+      state.hp = Math.min(maxHp(), state.hp + maxHp() * .5);
+      say('Мне лучше! ❤️');
+    }
+    if (id === 'grub') {
+      if (st.water) return no(st.id === 'egg' ? 'Икринки не едят 🥚' : 'Головастики гусениц не едят 🌿');
+      if (state.hunger >= 90) return no('Я сыта! 🫃');
+      state.hunger = clamp(state.hunger + 60); state.joy = clamp(state.joy + 5); state.fed++;
+      say('Ням! Какая жирная! 😋');
+    }
+    if (id === 'soap') { state.clean = 100; state.joy = clamp(state.joy + 20); say('Пахну цветами ✨'); }
+    if (id === 'grow') { addXp(50); say('Расту! 🌱'); }
+    if (id === 'ticket') {
+      if (st.water) return no('Охота откроется жабёнку 🐸');
+      if (huntReady()) return no('Награда за охоту уже доступна 🦟');
+      state.huntAt = 0; say('Можно на охоту! 🦟');
+    }
+    state.items[id]--;
+    haptic.ok();
+    return true;
+  }
+
+  function shopCard(kind, id, it) {
+    let btn, sub;
+    if (kind === 'items') {
+      const n = state.items[id] || 0;
+      sub = it.text;
+      btn = `<div class="g-btns"><button class="wide-btn alt" data-shop="use" data-id="${id}" ${n ? '' : 'disabled'}>Исп.${n ? ' ×' + n : ''}</button>
+             <button class="wide-btn" data-shop="buy" data-kind="${kind}" data-id="${id}" ${state.coins >= it.price ? '' : 'disabled'}><span class="coin"></span> ${it.price}</button></div>`;
+    } else {
+      const slot = kind === 'hats' ? 'hat' : 'weapon', on = state[slot] === id;
+      sub = bonusText(it.bonus);
+      btn = owns(id)
+        ? `<button class="wide-btn ${on ? 'alt' : ''}" data-shop="wear" data-slot="${slot}" data-id="${id}">${on ? 'Снять' : 'Надеть'}</button>`
+        : `<button class="wide-btn" data-shop="buy" data-kind="${kind}" data-id="${id}" ${state.coins >= it.price ? '' : 'disabled'}><span class="coin"></span> ${it.price}</button>`;
+      if (on) sub += ' · <b>надето</b>';
+    }
+    return `<div class="shop-item ${kind !== 'items' && state[kind === 'hats' ? 'hat' : 'weapon'] === id ? 'on' : ''}">
+      <div class="shop-ico">${kind === 'hats' ? `<svg viewBox="-42 -72 84 80" width="64" height="58">${it.svg}</svg>` : it.ico}</div><b>${it.name}</b><span>${sub}</span>${btn}</div>`;
+  }
+  function shopRender() {
+    const list = { hats: HATS, weapons: WEAPONS, items: ITEMS }[shopTab];
+    const tabs = [['hats', '🎩 Шляпы'], ['weapons', '⚔️ Оружие'], ['items', '🎒 Предметы']]
+      .map(([k, t]) => `<button class="shop-tab ${shopTab === k ? 'sel' : ''}" data-shop="tab" data-id="${k}">${t}</button>`).join('');
+    const note = {
+      hats: stats() ? 'Шляпа видна на жабе и даёт бонусы.' : 'Шляпу будет видно, когда жаба станет жабёнком.',
+      weapons: 'Оружие прибавляет урон — в боях и против кузнечиков на охоте.',
+      items: 'Предметы расходуются. Купи заранее — пригодятся перед боем.',
+    }[shopTab];
+    $('sheetSub').innerHTML = `У тебя <span class="coin"></span> <b>${Math.floor(state.coins)}</b>`;
+    $('sheetBody').innerHTML = `<div class="shop-tabs">${tabs}</div><div class="g-note" style="font-size:13px;color:var(--hint)">${note}</div>
+      <div class="shop-grid">${Object.entries(list).map(([id, it]) => shopCard(shopTab, id, it)).join('')}</div>`;
+  }
+  function openShop() {
+    if (busy) return;
+    haptic.tap();
+    applyDecay();
+    openSheet('🛒 Магазин', '', '');
+    shopRender();
+  }
+  $('sheetBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-shop]');
+    if (!b || $('sheetTitle').textContent !== '🛒 Магазин') return;
+    const id = b.dataset.id, act = b.dataset.shop;
+    if (act === 'tab') { shopTab = id; haptic.tap(); }
+    if (act === 'buy') {
+      const it = { hats: HATS, weapons: WEAPONS, items: ITEMS }[b.dataset.kind][id];
+      applyDecay();
+      if (state.coins < it.price) { haptic.warn(); return; }
+      state.coins -= it.price;
+      if (b.dataset.kind === 'items') state.items[id] = (state.items[id] || 0) + 1;
+      else {
+        state.owned.push(id);
+        state[b.dataset.kind === 'hats' ? 'hat' : 'weapon'] = id;   // купил — сразу надел
+        if (b.dataset.kind === 'hats') buildCreature();
+      }
+      haptic.ok();
+    }
+    if (act === 'wear') {
+      const slot = b.dataset.slot;
+      state[slot] = state[slot] === id ? null : id;
+      if (slot === 'hat') buildCreature();
+      haptic.tap();
+    }
+    if (act === 'use') useItem(id);
+    fixHp(); render(); save(true); shopRender();
+    if (act === 'use' && id === 'grow') checkGrowth();
+  });
+
   // ================= Бои: лестница врагов =================
   // Пошаговый бой. Кто быстрее — бьёт первым. Урон = урон ×(0,85…1,15) − броня (минимум 1).
   // Уворот: 5% + 3% за каждую единицу скорости, на которую защитник быстрее (до 35%). Крит ×1,5: 10% + 2% за разницу скорости.
@@ -1526,7 +1685,7 @@
     $('bEnemyHp').style.width = Math.max(0, bt.ehp / E.hp * 100) + '%';
     $('bEnemyHpTxt').textContent = `${Math.max(0, bt.ehp)} / ${E.hp}`;
     $('bEnemyStats').innerHTML = statsLine(E);
-    $('bFrogName').innerHTML = esc(state.name) + (bt.armT ? ' <span class="b-tag">🛡️×2</span>' : '');
+    $('bFrogName').innerHTML = esc(state.name) + (WEAPONS[state.weapon] ? ' ' + WEAPONS[state.weapon].ico : '') + (bt.armT ? ' <span class="b-tag">🛡️×2</span>' : '');
     $('bFrogHp').style.width = Math.max(0, state.hp / S.hp * 100) + '%';
     $('bFrogHpTxt').textContent = `${Math.ceil(Math.max(0, state.hp))} / ${S.hp}`;
     $('bFrogStats').innerHTML = statsLine(S);
@@ -1751,6 +1910,7 @@
       `<div class="stat-grid">${['hp', 'dmg', 'spd', 'arm'].map(box).join('')}</div>
        <div class="lb-me">✨ <b style="font-size:15px">${sp.name}</b> — спецприём в бою: ${sp.text.toLowerCase()}.</div>
        <div class="lb-me">Характеристики растут с каждой стадией и уровнем${state.species ? '' : ', а вид даст свои бонусы'}.<br>
+         ${HATS[state.hat] || WEAPONS[state.weapon] ? `Снаряжение: ${[HATS[state.hat], WEAPONS[state.weapon]].filter(Boolean).map(g => `${g.ico} ${g.name} (${bonusText(g.bonus)})`).join(', ')}<br>` : ''}
          ⚔️ Побеждено врагов: <b style="font-size:15px">${arena}</b> · 🦟 Рекорд охоты: <b style="font-size:15px">${state.bestHunt || 0}</b></div>`);
   }
 
@@ -1834,6 +1994,7 @@
   $('btnBook').addEventListener('click', openBook);
   $('btnHunt').addEventListener('click', openHunt);
   $('statsCard').addEventListener('click', openStats);
+  $('btnShop').addEventListener('click', openShop);
   $('btnBattle').addEventListener('click', openBattle);
 
   // ================= Цикл =================
