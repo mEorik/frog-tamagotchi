@@ -8,7 +8,7 @@
 <script>
   // Версия игры. При каждом обновлении менять и здесь, и в version.txt — тогда игра сама
   // заметит, что в Telegram открыта старая сохранённая копия, и перезагрузится на новую.
-  window.BUILD = '2026-12-06.2';
+  window.BUILD = '2026-12-06.3';
   (function () {
     try {
       fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -1568,6 +1568,7 @@
   };
   // Витрина за звёзды Telegram. Цены и содержимое проверяет сервер (frog-leaderboard, STAR_ITEMS).
   const STAR_SHOP = [
+    { id: 'candy',     ico: '🍬', name: 'Звёздная конфета', text: '15 монеток и полное здоровье ❤️', stars: 1 },
     { id: 'starter',   ico: '🎁', name: 'Набор новичка', text: '200 монеток, 3 зелья здоровья и 🗡️ кинжал', stars: 30, once: true },
     { id: 'coins100',  ico: '💰', name: '100 монеток',  text: 'Монетки сразу на счёт', stars: 25 },
     { id: 'coins300',  ico: '💰', name: '300 монеток',  text: 'Выгоднее на 20%', stars: 60 },
@@ -1684,6 +1685,7 @@
   function grantStar(p) {
     const g = p.grant || {};
     if (g.coins) state.coins += g.coins;
+    if (g.heal) { fixHp(); state.hp = maxHp(); }
     if (g.items) for (const k in g.items) state.items[k] = (state.items[k] || 0) + g.items[k];
     if (g.hat && HATS[g.hat]) { if (!owns(g.hat)) state.owned.push(g.hat); state.hat = g.hat; }
     if (g.weapon && WEAPONS[g.weapon]) { if (!owns(g.weapon)) state.owned.push(g.weapon); state.weapon = g.weapon; }
