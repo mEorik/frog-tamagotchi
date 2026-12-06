@@ -391,14 +391,17 @@
   };
   const reset = DEBUG && !!params.get('reset');
   if (reset) store.del(KEY);
+  function migrate(s) {   // старые сохранения
+    if (typeof s.xp !== 'number') { s.xp = 0; s.species = null; }
+    if (typeof s.coins !== 'number') s.coins = CFG.startCoins;
+    return s;
+  }
   let state;
   try { state = JSON.parse(store.get(KEY)) || fresh(); } catch (e) { state = fresh(); }
-  if (typeof state.xp !== 'number') { state.xp = 0; state.species = null; }   // старое сохранение
-  if (typeof state.coins !== 'number') state.coins = CFG.startCoins;          // сохранение до монеток
+  migrate(state);
   if (DEBUG && params.get('coins')) state.coins = Number(params.get('coins')) || 0;   // ?coins=100 — для тестов
   if (DEBUG && params.get('xp')) state.xp = Number(params.get('xp')) || 0;            // ?xp=750 — для тестов
   if (DEBUG && params.get('hunt')) state.huntAt = 0;                                   // ?hunt=1 — сбросить ожидание награды за охоту
-  const localSavedAt = state.last;
 
   const mod = k => (state.species && SPECIES[state.species].mods[k]) || 1;
   const stageIdx = () => {
@@ -423,23 +426,29 @@
     state.last = now;
   }
 
+  // ---- Сохранение: на устройстве + в облаке Telegram (общее для телефона и компьютера) ----
+  // Локальная тестовая подмена облака: ?cloud=1 (облако — отдельный ключ localStorage, ответ с задержкой)
+  const fakeCloud = DEBUG && params.get('cloud') ? {
+    getItem: (k, cb) => setTimeout(() => cb(null, store.get('fakecloud:' + k) || ''), 700),
+    setItem: (k, v, cb) => { store.set('fakecloud:' + k, v); cb && cb(null, true); },
+  } : null;
+  const cloud = fakeCloud || (tgAtLeast('6.9') ? tg.CloudStorage : null);
+  // Пока облако не прочитано, в него НЕ пишем — иначе старое сохранение этого устройства
+  // затрёт прогресс, сделанный на другом.
+  let cloudReady = !cloud;
   let lastCloudSave = 0;
   function save(force) {
+    state.rev = (state.rev || 0) + 1;   // счётчик сохранений: не зависит от часов устройства
     store.set(KEY, JSON.stringify(state));
-    if (tgAtLeast('6.9') && (force || Date.now() - lastCloudSave > 15000)) {
+    if (cloud && cloudReady && (force || Date.now() - lastCloudSave > 10000)) {
       lastCloudSave = Date.now();
-      tg.CloudStorage.setItem(KEY, JSON.stringify(state), () => {});
+      cloud.setItem(KEY, JSON.stringify(state), () => {});
     }
   }
-  if (tgAtLeast('6.9') && !reset) {   // облачное сохранение Telegram, если оно новее локального
-    tg.CloudStorage.getItem(KEY, (err, val) => {
-      if (err || !val) return;
-      try {
-        const c = JSON.parse(val);
-        if (c && c.last > localSavedAt && typeof c.xp === 'number') { state = c; applyDecay(); buildCreature(); render(); save(); }
-      } catch (e) {}
-    });
-  }
+  // Какое сохранение новее: по счётчику, а у сохранений без счётчика — по опыту (он только растёт)
+  const cloudIsNewer = (c, l) => (typeof c.rev === 'number' && typeof l.rev === 'number')
+    ? c.rev > l.rev
+    : c.xp > l.xp || (c.xp === l.xp && c.last > l.last);
 
   // ================= Рисование =================
   const rg = (id, c, cx = '45%', cy = '30%', r = '78%') =>
@@ -1425,10 +1434,27 @@
   applyDecay();
   buildCreature();
   render();
-  save();
+  save();   // пока только на устройство: облако ещё не прочитано
+  if (cloud) {
+    setBusy(true);   // пока ждём облако, кнопки не работают — чтобы действие не потерялось
+    let done = false;
+    const cloudLoaded = () => { if (done) return; done = true; cloudReady = true; setBusy(false); save(true); setTimeout(checkGrowth, 300); };
+    setTimeout(cloudLoaded, 4000);   // облако не ответило — играем с тем, что есть
+    cloud.getItem(KEY, (err, val) => {
+      if (!err && val && !reset) {
+        try {
+          const c = JSON.parse(val);
+          if (c && typeof c === 'object' && cloudIsNewer(migrate(c), state)) {
+            state = c; applyDecay(); buildCreature(); render(); store.set(KEY, JSON.stringify(state));
+          }
+        } catch (e) {}
+      }
+      cloudLoaded();
+    });
+  }
   const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   setTimeout(() => say(user ? `Привет, ${user.first_name}! 💚` : (stage().water ? 'Буль! Привет! 💚' : 'Ква! Привет! 💚'), 2200), 400);
-  setTimeout(checkGrowth, 600);
+  if (!cloud) setTimeout(checkGrowth, 600);   // с облаком — после его загрузки
   setTimeout(() => submitScore(true), 3000);
   setInterval(() => submitScore(false), 60 * 1000);   // сама отправка — не чаще раза в 5 минут
 
