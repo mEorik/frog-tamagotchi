@@ -53,6 +53,14 @@
   .fill.clean  { background: linear-gradient(90deg, #6fd3ff, #3a9bff); }
   .fill.mood   { background: linear-gradient(90deg, #ff9ac1, #ff5f8f); }
   .fill.xp     { background: linear-gradient(90deg, #b6e36b, #3fa34d); }
+  .fill.hp     { background: linear-gradient(90deg, #ff7a7a, #e0412b); }
+  #statsCard { cursor: pointer; position: relative; padding-right: 24px; }
+  #statsCard::after { content: "›"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: var(--hint); font-size: 16px; opacity: .6; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat-box { background: var(--card); border-radius: 16px; padding: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .stat-box b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .stat-box span { font-size: 13px; color: var(--hint); }
+  .stat-box p { font-size: 12px; line-height: 1.35; color: var(--hint); margin-top: 4px; }
   .fill.low { animation: pulse 1s infinite; }
   .fill.ready { animation: pulse .8s infinite; }
   @keyframes pulse { 50% { filter: brightness(1.35) saturate(1.3); } }
@@ -106,7 +114,7 @@
   @keyframes chew { to { transform: scale(.75, .3); } }
   #mud { transition: opacity 1.6s ease; }
 
-  .speech { position: absolute; top: 7%; left: 50%; transform: translate(-50%, 8px) scale(.9); opacity: 0;
+  .speech { position: absolute; top: 56px; left: 50%; transform: translate(-50%, 8px) scale(.9); opacity: 0;
     background: #fff; color: #1d2b1a; padding: 8px 14px; border-radius: 16px; font-weight: 600; font-size: 15px;
     white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.12); transition: opacity .25s, transform .25s; pointer-events: none; z-index: 2; }
   .speech::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -7px;
@@ -184,7 +192,8 @@
   .opt p { font-size: 12px; line-height: 1.35; margin-top: 4px; }
 
   /* ---------- Мини-игра «Охота» ---------- */
-  .hunt-btn { position: absolute; top: 10px; left: 10px; z-index: 3; border: 0; height: 36px; padding: 0 12px; border-radius: 99px;
+  .scene-btns { position: absolute; top: 10px; left: 10px; z-index: 3; display: flex; gap: 8px; }
+  .hunt-btn { border: 0; height: 36px; padding: 0 12px; border-radius: 99px;
     background: rgba(255,255,255,.93); color: #1d2b1a; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
     display: flex; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(0,0,0,.14); }
   .hunt-btn:active { transform: scale(.95); }
@@ -210,6 +219,51 @@
   .g-chips span { background: #eef6ea; border-radius: 99px; padding: 5px 10px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
   .g-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .wide-btn.alt { background: #e3ebe0; color: #1d2b1a; }
+
+  /* ---------- Бои ---------- */
+  .battle { position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; gap: 10px; max-width: 520px; margin: 0 auto;
+    padding: calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(#2c4a3a, #3f6b4c 45%, #6d8f4e); color: #fff; }
+  .battle.open { display: flex; }
+  .b-top { display: flex; align-items: center; justify-content: space-between; min-height: 38px; }
+  .b-top b { font-size: 18px; }
+  .b-card { position: relative; background: rgba(255,255,255,.95); color: #1d2b1a; border-radius: 20px; padding: 12px; display: flex; gap: 12px; align-items: center;
+    box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  .b-ava { width: 96px; height: 80px; flex: none; font-size: 62px; line-height: 80px; text-align: center; object-fit: contain; }
+  .b-info { flex: 1; min-width: 0; display: grid; gap: 6px; }
+  .b-name { font-weight: 800; font-size: 16px; }
+  .b-hp { position: relative; height: 18px; border-radius: 99px; background: rgba(0,0,0,.12); overflow: hidden; }
+  .b-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff7a7a, #e0412b); transition: width .4s; }
+  .b-me .b-fill { background: linear-gradient(90deg, #8fe06b, #2f9a3c); }
+  .b-hp span { position: absolute; inset: 0; text-align: center; font-size: 12px; font-weight: 800; line-height: 18px; }
+  .b-stats { font-size: 13px; font-weight: 700; color: #4a5a48; display: flex; gap: 10px; flex-wrap: wrap; }
+  .b-tag { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 99px; background: #f3e8ff; color: #7b4dff; }
+  .b-card.hit { animation: shake .35s; }
+  .b-card.hit .b-ava { filter: brightness(1.6) saturate(.4); }
+  .b-dmg { position: absolute; left: 50px; top: 6px; font-weight: 900; font-size: 26px; color: #e0412b; pointer-events: none; z-index: 2;
+    text-shadow: 0 2px 0 #fff, 0 0 6px #fff; animation: dmgUp 1s ease-out forwards; }
+  .b-dmg.heal { color: #2f9a3c; }
+  .b-dmg.miss { color: #6b7b8c; font-size: 20px; }
+  @keyframes dmgUp { from { transform: translateY(10px) scale(.6); opacity: 0; } 20% { transform: translateY(0) scale(1.15); opacity: 1; } to { transform: translateY(-36px); opacity: 0; } }
+  .b-log { flex: 1; min-height: 64px; display: flex; flex-direction: column; justify-content: center; gap: 4px; text-align: center; font-size: 14px; }
+  .b-log div { opacity: .6; }
+  .b-log div:last-child { opacity: 1; font-weight: 700; font-size: 15px; }
+  .b-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .b-act { border: 0; border-radius: 16px; height: 66px; color: #fff; font-family: inherit; font-weight: 800; font-size: 13px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  .b-act:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+  .b-act i { font-style: normal; font-size: 22px; }
+  .b-act small { font-weight: 600; font-size: 10px; opacity: .9; }
+  .b-act:disabled { opacity: .45; }
+  .b-act.atk { background: linear-gradient(#ff8a5c, #e0512b); }
+  .b-act.def { background: linear-gradient(#5cc4ff, #2f7fe0); }
+  .b-act.sp  { background: linear-gradient(#b07cff, #7b4dff); }
+  .b-ladder { display: flex; justify-content: center; gap: 5px; flex-wrap: wrap; font-size: 22px; }
+  .b-ladder span { width: 36px; height: 36px; border-radius: 10px; background: #eef6ea; display: grid; place-items: center; position: relative; }
+  .b-ladder span.done::after { content: "✓"; position: absolute; right: -3px; bottom: -4px; font-size: 11px; font-weight: 900; color: #fff; background: #2f9a3c;
+    border-radius: 50%; width: 15px; height: 15px; line-height: 15px; text-align: center; }
+  .b-ladder span.next { box-shadow: 0 0 0 2px #ff8a3d; }
+  .b-ladder span.locked { filter: grayscale(1); opacity: .45; }
 </style>
 </head>
 <body>
@@ -227,10 +281,11 @@
     </div>
   </header>
 
-  <section class="stats">
+  <section class="stats" id="statsCard" title="Характеристики">
     <div class="stat"><span>🍽️</span><span class="label">Сытость</span><div class="bar"><div class="fill hunger" id="barHunger"></div></div><span class="val" id="valHunger">0</span></div>
     <div class="stat"><span>🧼</span><span class="label">Чистота</span><div class="bar"><div class="fill clean" id="barClean"></div></div><span class="val" id="valClean">0</span></div>
     <div class="stat"><span>💚</span><span class="label">Настроение</span><div class="bar"><div class="fill mood" id="barMood"></div></div><span class="val" id="valMood">0</span></div>
+    <div class="stat" id="rowHp"><span>❤️</span><span class="label">Здоровье</span><div class="bar"><div class="fill hp" id="barHp"></div></div><span class="val" id="valHp">0</span></div>
     <div class="stat"><span>🌱</span><span class="label" id="lblXp">Рост</span><div class="bar"><div class="fill xp" id="barXp"></div></div><span class="val" id="valXp">0</span></div>
   </section>
 
@@ -244,7 +299,10 @@
     <svg id="frog" viewBox="0 0 200 190" xmlns="http://www.w3.org/2000/svg"></svg>
     <div class="flash" id="flash"></div>
     <div class="speech" id="speech">Ква!</div>
-    <button class="hunt-btn" id="btnHunt"><span id="huntIco">🦟</span>Охота<span class="hunt-dot" id="huntDot"></span></button>
+    <div class="scene-btns">
+      <button class="hunt-btn" id="btnHunt"><span id="huntIco">🦟</span>Охота<span class="hunt-dot" id="huntDot"></span></button>
+      <button class="hunt-btn" id="btnBattle"><span id="battleIco">⚔️</span>Бой</button>
+    </div>
   </section>
 
   <section class="actions">
@@ -261,11 +319,35 @@
   </div>
 </div>
 
+<div class="battle" id="battle">
+  <div class="b-top"><b id="bTitle">⚔️ Бой</b><button class="g-x" id="bClose">✕</button></div>
+  <div class="b-card b-enemy" id="bEnemy">
+    <div class="b-ava" id="bEnemyAva"></div>
+    <div class="b-info"><div class="b-name" id="bEnemyName"></div>
+      <div class="b-hp"><div class="b-fill" id="bEnemyHp"></div><span id="bEnemyHpTxt"></span></div>
+      <div class="b-stats" id="bEnemyStats"></div></div>
+  </div>
+  <div class="b-log" id="bLog"></div>
+  <div class="b-card b-me" id="bMe">
+    <img class="b-ava" id="bFrogAva" alt="">
+    <div class="b-info"><div class="b-name" id="bFrogName"></div>
+      <div class="b-hp"><div class="b-fill" id="bFrogHp"></div><span id="bFrogHpTxt"></span></div>
+      <div class="b-stats" id="bFrogStats"></div></div>
+  </div>
+  <div class="b-actions">
+    <button class="b-act atk" data-b="attack"><i>⚔️</i>Атака</button>
+    <button class="b-act def" data-b="defend"><i>🛡️</i>Защита<small>урон ×0,4, +8% ❤️</small></button>
+    <button class="b-act sp" data-b="special" id="bSpecial"><i>✨</i><span id="bSpName"></span><small id="bSpCd"></small></button>
+  </div>
+  <div class="g-panel" id="bPanel" hidden></div>
+</div>
+
 <div class="game" id="game">
   <canvas id="gCanvas"></canvas>
   <div class="g-hud">
     <div class="g-pill" id="gTimePill">⏱ <span id="gTime">30</span></div>
     <div class="g-pill">🦟 <span id="gScore">0</span></div>
+    <div class="g-pill" id="gHpPill">❤️ <span id="gHp">0</span></div>
     <button class="g-x" id="gClose">✕</button>
   </div>
   <div class="g-panel" id="gPanel"></div>
@@ -293,6 +375,8 @@
     price: { water: 3, land: 5 },   // водоросли / мухи
     stageBonus: 15,        // награда за новую стадию
     speciesBonus: 30,      // награда за выбор вида
+    hpRegenPerHour: 2,     // здоровье восстанавливается полностью за 30 минут (если жаба не голодна)
+    minHpToFight: .3,      // на охоту и в бой — от 30% здоровья
     // Мини-игра «Охота на комаров»
     game: {
       seconds: 30,
@@ -301,7 +385,8 @@
       maxXp: 20,           // 1 опыт за очко
       maxHunger: 15,       // пойманные комары немного кормят
       joy: 20, joyTraining: 8,
-      tongueSpeed: 1600,   // пикс/с, у квакши вдвое быстрее
+      beeDmg: 10,          // урон пчелы до вычета брони
+      cricketHp: 20,       // кузнечика надо бить, пока здоровье не кончится
     },
   };
   const KEY = 'frog-tamagotchi-v1';
@@ -322,13 +407,17 @@
 
   const SPECIES = {
     aga:      { name: 'Жаба-ага', latin: 'Rhinella marina', trait: 'Большая 🏋️',
-                bonus: 'Медленнее голодает и пачкается', mods: { hunger: .7, clean: .8 } },
+                bonus: 'Медленнее голодает и пачкается', mods: { hunger: .7, clean: .8 },
+                stats: { hp: 1.3, dmg: 1, spd: .75, arm: 1.3 }, special: 'puff' },
     kvaksha:  { name: 'Красноглазая квакша', latin: 'Agalychnis callidryas', trait: 'Ловкая 🤸',
-                bonus: 'Ловит мух вдвое быстрее, дольше радуется', mods: { fly: .5, joy: .5, pet: 1.5 } },
+                bonus: 'Ловит мух вдвое быстрее, дольше радуется', mods: { fly: .5, joy: .5, pet: 1.5 },
+                stats: { hp: .9, dmg: 1.05, spd: 1.5, arm: .8 }, special: 'double' },
     drevolaz: { name: 'Красильный древолаз', latin: 'Dendrobates tinctorius', trait: 'Яркая 🌈',
-                bonus: 'Вдвое дольше остаётся чистой', mods: { clean: .5 } },
+                bonus: 'Вдвое дольше остаётся чистой', mods: { clean: .5 },
+                stats: { hp: .9, dmg: 1.35, spd: 1.1, arm: 1 }, special: 'poison' },
     rogatka:  { name: 'Аргентинская рогатка', latin: 'Ceratophrys ornata', trait: 'Сильная 💪',
-                bonus: 'Одна муха насыщает почти вдвое сильнее', mods: { feed: 1.8 } },
+                bonus: 'Одна муха насыщает почти вдвое сильнее', mods: { feed: 1.8 },
+                stats: { hp: 1.15, dmg: 1.45, spd: .75, arm: 1.1 }, special: 'chomp' },
   };
 
   // Фото с Wikimedia Commons (свободные лицензии), факты — для энциклопедии
@@ -415,6 +504,41 @@
   const readyToChoose = () => !state.species && state.xp >= CHOICE_XP;
   const mood = () => Math.round(clamp(state.hunger * 0.45 + state.clean * 0.3 + state.joy * 0.25));
 
+  // ================= Характеристики: здоровье, урон, скорость, броня =================
+  const STAT_BASE = {
+    toadlet: { hp: 30, dmg: 5,  spd: 5, arm: 1 },
+    young:   { hp: 45, dmg: 8,  spd: 7, arm: 2 },
+    adult:   { hp: 60, dmg: 10, spd: 8, arm: 3 },   // взрослая жаба 1-го уровня, умножается на бонусы вида
+  };
+  const STAT_LEVEL = { hp: 6, dmg: 1, spd: .5, arm: .5 };   // прирост за каждый уровень взрослой жабы
+  const STAT_INFO = {
+    hp:  { ico: '❤️', name: 'Здоровье', hint: 'Сколько урона жаба выдержит. Восстанавливается само за полчаса, если жаба сыта.' },
+    dmg: { ico: '⚔️', name: 'Урон',     hint: 'Сила удара языком. В охоте — сколько здоровья снимает с кузнечика.' },
+    spd: { ico: '💨', name: 'Скорость', hint: 'Кто быстрее, тот бьёт первым и чаще уворачивается. В охоте — бег и язык.' },
+    arm: { ico: '🛡️', name: 'Броня',    hint: 'Вычитается из каждого удара врага и укуса пчелы.' },
+  };
+  const frogLevel = () => state.species ? 1 + Math.floor(Math.max(0, state.xp - CHOICE_XP) / LEVEL_XP) : 0;
+  function stats() {   // null — головастик/икринка, ещё не боец
+    const st = stage();
+    if (st.water) return null;
+    let b = STAT_BASE[st.id], m = { hp: 1, dmg: 1, spd: 1, arm: 1 };
+    if (state.species) {
+      const L = frogLevel();
+      b = {}; for (const k in STAT_LEVEL) b[k] = STAT_BASE.adult[k] + STAT_LEVEL[k] * (L - 1);
+      m = SPECIES[state.species].stats;
+    }
+    const r = {}; for (const k in m) r[k] = Math.max(1, Math.round(b[k] * m[k]));
+    return r;
+  }
+  const maxHp = () => { const s = stats(); return s ? s.hp : 0; };
+  function fixHp() {   // здоровье в пределах [0, максимум]
+    const m = maxHp();
+    if (typeof state.hp !== 'number') state.hp = m;
+    state.hp = Math.max(0, Math.min(m, state.hp));
+  }
+  const canFight = () => !stage().water && state.hp >= maxHp() * CFG.minHpToFight;
+  const hpWaitMin = () => Math.max(1, Math.ceil((maxHp() * CFG.minHpToFight - state.hp) / (maxHp() * CFG.hpRegenPerHour) * 60));
+
   function applyDecay() {
     const now = Date.now();
     const h = (now - state.last) / 3.6e6 * SPEED;
@@ -423,6 +547,9 @@
     state.hunger = stage().id === 'egg' ? 100 : clamp(state.hunger - h * CFG.hungerPerHour * mod('hunger'));
     state.clean  = clamp(state.clean - h * CFG.cleanPerHour * mod('clean'));
     state.joy    = clamp(state.joy   - h * CFG.joyPerHour   * mod('joy'));
+    fixHp();
+    if (state.hunger >= 20) state.hp += h * maxHp() * CFG.hpRegenPerHour;   // голодная жаба не лечится
+    fixHp();
     state.last = now;
   }
 
@@ -745,6 +872,9 @@
     const xp = xpProgress();
     setBar('Xp', xp.pct, Math.floor(xp.pct) + '%');
     $('lblXp').textContent = xp.label;
+    const mh = maxHp();
+    $('rowHp').style.display = mh ? '' : 'none';
+    if (mh) setBar('Hp', state.hp / mh * 100, Math.ceil(state.hp));
     $('barXp').classList.toggle('ready', readyToChoose());
     refs.mud.setAttribute('opacity', ((100 - state.clean) / 100 * 0.95).toFixed(2));
     const d = m > 65 ? look.mouths.happy : m > 35 ? look.mouths.neutral : look.mouths.sad;
@@ -757,6 +887,8 @@
     const days = Math.floor((Date.now() - state.born) / 864e5 * SPEED);
     $('age').innerHTML = `${days}<br>${plural(days, 'день', 'дня', 'дней')}`;
     $('btnHunt').classList.toggle('off', !!st.water);
+    $('btnBattle').classList.toggle('off', !!st.water);
+    $('battleIco').textContent = st.water ? '🔒' : '⚔️';
     $('huntIco').textContent = st.water ? '🔒' : '🦟';
     $('huntDot').style.display = !st.water && huntReady() ? '' : 'none';
   }
@@ -1014,8 +1146,10 @@
   const BUGS = {
     mos:  { e: '🦟', pts: 1, sp: [70, 140],  size: 30 },
     moth: { e: '🦋', pts: 3, sp: [150, 210], size: 32 },
-    bee:  { e: '🐝', pts: 0, sp: [80, 130],  size: 32 },   // жалит: −3 секунды
+    bee:  { e: '🐝', pts: 0, sp: [80, 130],  size: 32 },   // жалит: урон по здоровью минус броня
+    cri:  { e: '🦗', pts: 4, sp: [45, 80],   size: 36 },   // крепкий: бить, пока здоровье не кончится
   };
+  const beeDmg = () => Math.max(1, CFG.game.beeDmg - stats().arm);
   let gm = null;   // текущая игра (null — закрыта)
   const huntCooldownLeft = () => Math.max(0, CFG.game.cooldownMin * 60000 - (Date.now() - (state.huntAt || 0)));
   function huntReady() { return huntCooldownLeft() === 0; }
@@ -1027,14 +1161,17 @@
     return Math.hypot(px - ax - t * dx, py - ay - t * dy);
   }
 
-  function gSprite(g) {   // своя жаба крупным планом, без листа кувшинки
+  function frogSpriteUrl() {   // своя жаба крупным планом, без листа кувшинки
     const p = Object.assign({}, LOOKS[stage().id], { scale: 1 });
     const body = frogSvg(p).svg.replace(PAD, '')
       .replace('id="mud" opacity="0"', `id="mud" opacity="${((100 - state.clean) / 100 * .95).toFixed(2)}"`);
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 22 200 166" width="400" height="332">${body}</svg>`);
+  }
+  function gSprite(g) {
     const img = new Image();
     img.onload = () => { g.img = img; g.spr = null; };
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 22 200 166" width="400" height="332">${body}</svg>`);
+    img.src = frogSpriteUrl();
   }
   function gCache(g) {   // фильтры SVG дорогие — рисуем жабу один раз в отдельный холст
     const c = document.createElement('canvas'), d = dprNow();
@@ -1088,12 +1225,13 @@
 
   function gSpawn(g) {
     const t = playTime(g), r = Math.random();
-    const kind = g.phase === 'play' && t > 4 && r < .16 ? 'bee' : g.phase === 'play' && r > .9 ? 'moth' : 'mos';
+    const kind = g.phase !== 'play' ? 'mos' : t > 4 && r < .16 ? 'bee' : t > 3 && r > .92 ? 'cri' : r > .84 ? 'moth' : 'mos';
     const B = BUGS[kind], dir = Math.random() < .5 ? 1 : -1;
     const yMin = 84, yMax = Math.max(yMin + 40, g.mouthY - 90);
     g.bugs.push({ kind, dir, x: dir > 0 ? -30 : g.W + 30, y0: yMin + Math.random() * (yMax - yMin), y: 0,
                   sp: B.sp[0] + Math.random() * (B.sp[1] - B.sp[0]), amp: 10 + Math.random() * 35,
-                  f: 1.5 + Math.random() * 2.5, ph: Math.random() * 6, age: 0 });
+                  f: 1.5 + Math.random() * 2.5, ph: Math.random() * 6, age: 0,
+                  hp: kind === 'cri' ? CFG.game.cricketHp : 0, maxHp: CFG.game.cricketHp });
   }
   function gFx(g, text, x, y, color) { g.fx.push({ text, x, y, color, t: 0 }); }
   function gShoot(g, px, py) {
@@ -1106,9 +1244,20 @@
   function gHit(g, b, T) {
     if (b.kind === 'bee') {
       b.flee = true; b.sp *= 2.2; T.out = false;
-      g.left = Math.max(0, g.left - 3);
-      gFx(g, '−3 сек 🐝', b.x, b.y, '#e0412b'); haptic.warn();
+      const d = beeDmg();
+      state.hp = Math.max(0, state.hp - d);
+      gFx(g, `−${d} ❤️`, b.x, b.y, '#e0412b'); haptic.warn();
+      g.hurt = .35;
+      if (state.hp <= 0) gEnd(g, 'ko');
       return;
+    }
+    if (b.kind === 'cri') {   // кузнечик крепкий: каждый удар языком снимает урон жабы
+      if (T.hitCri === b) return;   // один выстрел — один удар
+      T.hitCri = b; T.out = false;
+      const d = Math.max(1, Math.round(stats().dmg * (.85 + Math.random() * .3)));
+      b.hp -= d; b.hitT = .25;
+      haptic.tap();
+      if (b.hp > 0) { gFx(g, '−' + d, b.x, b.y - 24, '#7a4dff'); b.sp *= 1.15; return; }
     }
     const pts = BUGS[b.kind].pts;
     b.caught = true; T.hooked.push(b); g.score += pts;
@@ -1117,7 +1266,7 @@
 
   function gStep(g, dt) {
     g.t += dt;
-    const d = g.tx - g.x, mv = 650 * dt;
+    const d = g.tx - g.x, mv = (350 + g.spd * 40) * dt;
     g.x += Math.abs(d) < mv ? d : Math.sign(d) * mv;
     g.x = Math.max(g.fw / 2, Math.min(g.W - g.fw / 2, g.x));
     g.hop = Math.abs(d) > 4 ? .15 : Math.max(0, g.hop - dt);
@@ -1138,7 +1287,7 @@
 
     const T = g.tongue;
     if (T) {
-      const sp = CFG.game.tongueSpeed / mod('fly');
+      const sp = 800 + g.spd * 110;
       const ax = T.tx, ay = T.ty;   // где кончик был в прошлом кадре
       let back = false;
       if (T.out) {
@@ -1155,6 +1304,10 @@
       if (back) { T.hooked.forEach(b => b.gone = true); g.tongue = null; }
     }
     g.fx.forEach(f => f.t += dt); g.fx = g.fx.filter(f => f.t < .9);
+    g.hurt = Math.max(0, (g.hurt || 0) - dt);
+    g.bugs.forEach(b => { if (b.hitT) b.hitT = Math.max(0, b.hitT - dt); });
+    const hpNow = Math.ceil(state.hp);
+    if (hpNow !== g.shownHp) { g.shownHp = hpNow; $('gHp').textContent = hpNow; $('gHpPill').classList.toggle('low', state.hp < maxHp() * .3); }
 
     if (g.phase === 'play') {
       g.left -= dt;
@@ -1175,14 +1328,25 @@
       c.save(); c.translate(x, y); if (flip) c.scale(-1, 1);
       c.font = `${size}px ${EMOJI_FONT}`; c.fillText(e, 0, 0); c.restore();
     };
-    for (const b of g.bugs) if (!b.caught) emoji(BUGS[b.kind].e, BUGS[b.kind].size, b.x, b.y + Math.sin(g.t * 40 + b.ph) * 1.5, b.dir > 0);
+    for (const b of g.bugs) if (!b.caught) {
+      const shake = b.hitT ? Math.sin(b.hitT * 80) * 4 : 0;
+      emoji(BUGS[b.kind].e, BUGS[b.kind].size, b.x + shake, b.y + Math.sin(g.t * 40 + b.ph) * 1.5, b.dir > 0);
+      if (b.kind === 'cri') {
+        const w = 40, x = b.x - w / 2, y = b.y - 30;
+        c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x - 1, y - 1, w + 2, 7);
+        c.fillStyle = '#7a4dff'; c.fillRect(x, y, w * Math.max(0, b.hp) / b.maxHp, 5);
+        c.fillStyle = '#000';
+      }
+    }
 
     c.fillStyle = 'rgba(0,40,0,.22)';
     c.beginPath(); c.ellipse(g.x, g.ground - 3, g.fw * .4, 7, 0, 0, 7); c.fill();
     const hop = g.hop > 0 ? Math.abs(Math.sin(g.t * 16)) * 8 : 0;
     c.fillStyle = '#000';
+    if (g.hurt) c.globalAlpha = .55 + .45 * Math.abs(Math.cos(g.hurt * 30));
     if (g.img) { if (!g.spr) gCache(g); c.drawImage(g.spr, g.x - g.fw / 2, g.top - hop, g.fw, g.fh); }
     else emoji('🐸', g.fw * .7, g.x, g.top + g.fh / 2 - hop);
+    c.globalAlpha = 1;
 
     const T = g.tongue;
     if (T) {
@@ -1220,19 +1384,22 @@
     G.panel.innerHTML = `
       <h2>🦟 Охота на комаров</h2>
       <p>Води пальцем — жаба бежит за ним.<br>Нажми — жаба выстрелит языком.</p>
-      <div class="g-chips"><span>🦟 +1</span><span>🦋 +3</span><span>🐝 −3 сек</span></div>
+      <div class="g-chips"><span>🦟 +1</span><span>🦋 +3</span><span>🦗 +4, крепкий</span><span>🐝 −${beeDmg()} ❤️</span></div>
+      <p class="g-note">❤️ ${Math.ceil(state.hp)} / ${maxHp()} · ⚔️ ${stats().dmg} · 💨 ${stats().spd} · 🛡️ ${stats().arm}</p>
       <p class="g-note">${huntReady() ? `Награда: до ${CFG.game.maxCoins} монеток, сытость и опыт` : `Награда будет через ${minText(huntCooldownLeft())} — пока можно потренироваться`}</p>
       ${best ? `<p class="g-note">Рекорд: ${best}</p>` : ''}
       <button class="wide-btn" data-act="start">Начать!</button>`;
     G.panel.hidden = false;
   }
   function gStart(g) {
+    if (!canFight()) return;
     Object.assign(g, { phase: 'play', left: CFG.game.seconds, score: 0, spawnIn: .2, tongue: null, fx: [], shownT: null, shownS: null });
     g.bugs = g.bugs.filter(b => b.kind === 'mos' && !b.caught);
     G.panel.hidden = true;
     haptic.tap();
   }
-  function gEnd(g) {
+  function gEnd(g, why) {
+    if (g.phase === 'end') return;
     g.phase = 'end';
     $('gTimePill').classList.remove('low');
     applyDecay();
@@ -1256,10 +1423,12 @@
       ? `<div class="g-chips">${r.coins ? `<span><span class="coin"></span>+${r.coins}</span>` : ''}<span>🍽️ +${r.hunger}</span><span>🌱 +${r.xp} опыта</span><span>💚 +${r.joy}</span></div>`
       : `<p class="g-note">${g.score ? `Это была тренировка: награда будет через ${minText(huntCooldownLeft())}.` : 'Без добычи награды нет.'} 💚 +${r.joy} настроения</p>`;
     G.panel.innerHTML = `
+      ${why === 'ko' ? '<p class="g-best" style="color:#e0412b">🐝 Пчёлы закусали — жаба устала!</p>' : ''}
       <h2>${g.score ? `Поймано: ${g.score} 🦟` : 'Никого не поймала 😅'}</h2>
       ${newBest && g.score ? '<p class="g-best">🏅 Новый рекорд!</p>' : `<p class="g-note">Рекорд: ${state.bestHunt || 0}</p>`}
       ${chips}
-      <div class="g-btns"><button class="wide-btn alt" data-act="home">Домой</button><button class="wide-btn" data-act="start">Ещё раз</button></div>`;
+      <div class="g-btns"><button class="wide-btn alt" data-act="home">Домой</button><button class="wide-btn" data-act="start" ${canFight() ? '' : 'disabled'}>Ещё раз</button></div>
+      ${canFight() ? '' : `<p class="g-note">Мало здоровья — отдых ~${hpWaitMin()} мин</p>`}`;
     G.panel.hidden = false;
   }
 
@@ -1267,9 +1436,11 @@
     if (busy || sheetOpen) return;
     haptic.tap();
     if (stage().water) { say('Охотиться смогу жабёнком 🐸', 2200); haptic.warn(); return; }
+    applyDecay();
+    if (!canFight()) { say(`Мало здоровья ❤️ Отдых ~${hpWaitMin()} мин`, 2400); haptic.warn(); return; }
     setBusy(true);
     G.el.classList.add('open');
-    gm = { phase: 'intro', t: 0, left: CFG.game.seconds, score: 0, bugs: [], fx: [], spawnIn: .3, hop: 0, tongue: null, img: null, spr: null, last: performance.now() };
+    gm = { spd: stats().spd, shownHp: null, phase: 'intro', t: 0, left: CFG.game.seconds, score: 0, bugs: [], fx: [], spawnIn: .3, hop: 0, tongue: null, img: null, spr: null, last: performance.now() };
     gGeo(gm); gSprite(gm);
     $('gTime').textContent = CFG.game.seconds; $('gScore').textContent = 0;
     gIntro();
@@ -1304,6 +1475,214 @@
   $('gClose').addEventListener('click', closeHunt);
   window.addEventListener('resize', () => { if (gm) gGeo(gm); });
   if (DEBUG) window.__hunt = () => gm;   // для локальных тестов
+
+  // ================= Бои: лестница врагов =================
+  // Пошаговый бой. Кто быстрее — бьёт первым. Урон = урон ×(0,85…1,15) − броня (минимум 1).
+  // Уворот: 5% + 3% за каждую единицу скорости, на которую защитник быстрее (до 35%). Крит ×1,5: 10% + 2% за разницу скорости.
+  const ENEMIES = [
+    { e: '🐜', name: 'Муравей-солдат', hp: 22,  dmg: 4,  spd: 6,  arm: 0 },
+    { e: '🕷️', name: 'Паук-крестовик', hp: 30,  dmg: 6,  spd: 7,  arm: 1 },
+    { e: '🦂', name: 'Скорпион',       hp: 45,  dmg: 8,  spd: 6,  arm: 4 },
+    { e: '🦎', name: 'Ящерица',        hp: 60,  dmg: 10, spd: 10, arm: 2 },
+    { e: '🐀', name: 'Крыса',          hp: 75,  dmg: 12, spd: 9,  arm: 3 },
+    { e: '🐍', name: 'Уж',             hp: 95,  dmg: 14, spd: 8,  arm: 4 },
+    { e: '🦅', name: 'Ястреб',         hp: 130, dmg: 17, spd: 12, arm: 5, boss: true },
+  ];
+  function enemyFor(n) {   // после ястреба — новый круг, враги сильнее
+    const E = ENEMIES[n % ENEMIES.length], round = Math.floor(n / ENEMIES.length), k = 1 + round * .5;
+    return Object.assign({}, E, { round, hp: Math.round(E.hp * k), dmg: Math.round(E.dmg * k), spd: Math.round(E.spd * (1 + round * .15)), arm: Math.round(E.arm * k) });
+  }
+  function enemyReward(n) {
+    const k = 1 + Math.floor(n / ENEMIES.length) * .5, i = n % ENEMIES.length;
+    return { coins: Math.round((5 + i * 3) * k), xp: Math.round((10 + i * 6) * k) };
+  }
+  const B = { el: $('battle'), panel: $('bPanel') };
+  let bt = null;   // текущий бой
+  const statsLine = s => `<span>❤️ ${s.hp}</span><span>⚔️ ${s.dmg}</span><span>💨 ${s.spd}</span><span>🛡️ ${s.arm}</span>`;
+
+  function hitCalc(att, def, mult = 1, pierce = false) {
+    const dodge = .05 + Math.min(.3, Math.max(0, (def.spd - att.spd) * .03));
+    if (Math.random() < dodge) return { miss: true };
+    const crit = Math.random() < .1 + Math.max(0, (att.spd - def.spd) * .02);
+    const d = att.dmg * (.85 + Math.random() * .3) * mult * (crit ? 1.5 : 1) - (pierce ? 0 : def.arm);
+    return { dmg: Math.max(1, Math.round(d)), crit };
+  }
+  function bLog(text) {
+    bt.log.push(text); if (bt.log.length > 3) bt.log.shift();
+    $('bLog').innerHTML = bt.log.map(t => `<div>${t}</div>`).join('');
+  }
+  function bPop(who, text, cls) {
+    const card = $(who === 'e' ? 'bEnemy' : 'bMe');
+    if (!cls) { card.classList.remove('hit'); void card.offsetWidth; card.classList.add('hit'); setTimeout(() => card.classList.remove('hit'), 400); }
+    const d = document.createElement('div');
+    d.className = 'b-dmg ' + (cls || ''); d.textContent = text;
+    card.appendChild(d); setTimeout(() => d.remove(), 1000);
+  }
+  function bRender() {
+    const E = bt.E, S = bt.S;
+    $('bTitle').textContent = `⚔️ Враг ${bt.n % ENEMIES.length + 1} из ${ENEMIES.length}${E.round ? ` · круг ${E.round + 1}` : ''}`;
+    $('bEnemyAva').textContent = E.e;
+    $('bEnemyName').innerHTML = esc(E.name) + (E.boss ? ' <span class="b-tag">БОСС</span>' : '') + (bt.poison ? ' <span class="b-tag">☠️ яд</span>' : '');
+    $('bEnemyHp').style.width = Math.max(0, bt.ehp / E.hp * 100) + '%';
+    $('bEnemyHpTxt').textContent = `${Math.max(0, bt.ehp)} / ${E.hp}`;
+    $('bEnemyStats').innerHTML = statsLine(E);
+    $('bFrogName').innerHTML = esc(state.name) + (bt.armT ? ' <span class="b-tag">🛡️×2</span>' : '');
+    $('bFrogHp').style.width = Math.max(0, state.hp / S.hp * 100) + '%';
+    $('bFrogHpTxt').textContent = `${Math.ceil(Math.max(0, state.hp))} / ${S.hp}`;
+    $('bFrogStats').innerHTML = statsLine(S);
+    const sp = SPECIALS[specialId()];
+    $('bSpName').textContent = sp.name;
+    $('bSpCd').textContent = bt.cd ? `через ${bt.cd} ${plural(bt.cd, 'ход', 'хода', 'ходов')}` : 'спецприём';
+    B.el.querySelectorAll('.b-act').forEach(b => b.disabled = bt.lock || bt.over || bt.phase !== 'fight');
+    $('bSpecial').disabled = $('bSpecial').disabled || bt.cd > 0;
+  }
+  function bIntro() {
+    const n = bt.n, round = Math.floor(n / ENEMIES.length), R = enemyReward(n), sp = SPECIALS[specialId()];
+    const ladder = ENEMIES.map((E, i) => {
+      const idx = round * ENEMIES.length + i;
+      return `<span class="${idx < n ? 'done' : idx === n ? 'next' : 'locked'}" title="${esc(E.name)}">${E.e}</span>`;
+    }).join('');
+    B.panel.innerHTML = `
+      <h2>${bt.E.e} ${esc(bt.E.name)}</h2>
+      <div class="b-ladder">${ladder}</div>
+      <p class="g-note">Побеждай врагов по очереди. Кто быстрее — бьёт первым. ✨ ${sp.name}: ${sp.text.toLowerCase()} (раз в 3 хода).</p>
+      <div class="g-chips"><span>Награда:</span><span><span class="coin"></span>+${R.coins}</span><span>🌱 +${R.xp} опыта</span></div>
+      <div class="g-btns"><button class="wide-btn alt" data-bp="home">Назад</button><button class="wide-btn" data-bp="fight">В бой!</button></div>`;
+    B.panel.hidden = false;
+  }
+  function bApplyToEnemy(r) {
+    if (r.miss) { bPop('e', 'мимо', 'miss'); return 'промах'; }
+    bt.ehp -= r.dmg; bPop('e', '−' + r.dmg + (r.crit ? '!' : ''));
+    return `−${r.dmg}${r.crit ? ' (крит!)' : ''}`;
+  }
+  function bHeal(frac) {
+    const h = Math.round(bt.S.hp * frac);
+    state.hp = Math.min(bt.S.hp, state.hp + h); bPop('m', '+' + h, 'heal');
+    return h;
+  }
+  async function bFrogMove(kind) {
+    const S = bt.S, E = bt.E;
+    if (kind === 'defend') { bt.defend = true; const h = bHeal(.08); bLog(`🛡️ Жаба в защите, +${h} ❤️`); return; }
+    if (kind === 'attack') { bLog(`⚔️ Удар языком: ${bApplyToEnemy(hitCalc(S, E))}`); haptic.tap(); return; }
+    const id = specialId(), name = SPECIALS[id].name;
+    bt.cd = 4;   // 3 хода ожидания
+    if (id === 'dash')   bLog(`✨ ${name}: ${bApplyToEnemy(hitCalc(S, E, 1.7))}`);
+    if (id === 'chomp')  bLog(`✨ ${name}: ${bApplyToEnemy(hitCalc(S, E, 2.3, true))}`);
+    if (id === 'puff')   { bt.armT = 3; const h = bHeal(.15); bLog(`✨ ${name}: броня ×2, +${h} ❤️`); }
+    if (id === 'poison') { const t = bApplyToEnemy(hitCalc(S, E)); bt.poison = 3; bLog(`✨ ${name}: ${t}, враг отравлен ☠️`); }
+    if (id === 'double') {
+      const a = bApplyToEnemy(hitCalc(S, E));
+      if (bt.ehp > 0) { await sleep(350); bLog(`✨ ${name}: ${a} и ${bApplyToEnemy(hitCalc(S, E))}`); } else bLog(`✨ ${name}: ${a}`);
+    }
+    haptic.ok();
+  }
+  function bEnemyMove() {
+    const E = bt.E, S = bt.S;
+    const strong = Math.random() < (E.boss ? .3 : .2);
+    const me = { dmg: S.dmg, spd: S.spd, arm: S.arm * (bt.armT ? 2 : 1) };
+    const r = hitCalc(E, me, strong ? 1.5 : 1);
+    if (bt.armT) bt.armT--;
+    if (r.miss) { bPop('m', 'мимо', 'miss'); bLog('💨 Жаба увернулась!'); return; }
+    let d = r.dmg;
+    if (bt.defend) d = Math.max(1, Math.round(d * .4));
+    state.hp = Math.max(0, state.hp - d);
+    bPop('m', '−' + d + (r.crit ? '!' : ''));
+    haptic.warn();
+    bLog(`${E.e} ${strong ? 'Сильный удар' : 'Удар'}: −${d}${r.crit ? ' (крит!)' : ''}${bt.defend ? ' 🛡️' : ''}`);
+  }
+  const bDone = () => bt.ehp <= 0 || state.hp <= 0;
+  async function bAct(kind) {
+    if (!bt || bt.lock || bt.over || bt.phase !== 'fight') return;
+    if (kind === 'special' && bt.cd > 0) return;
+    const me = bt;
+    bt.lock = true; bRender();
+    const frogFirst = bt.S.spd >= bt.E.spd;
+    if (kind === 'defend') bt.defend = true;   // защита действует в этом ходу, даже если враг быстрее
+    const order = frogFirst ? ['f', 'e'] : ['e', 'f'];
+    for (const who of order) {
+      if (bDone()) break;
+      if (who === 'f') await bFrogMove(kind); else bEnemyMove();
+      bRender();
+      await sleep(650);
+      if (bt !== me) return;   // бой закрыли
+    }
+    if (!bDone() && bt.poison) {
+      const p = Math.max(1, Math.round(bt.S.dmg * .5));
+      bt.ehp -= p; bt.poison--; bPop('e', '☠️−' + p); bLog(`☠️ Яд: −${p}`);
+      bRender(); await sleep(500);
+      if (bt !== me) return;
+    }
+    bt.defend = false; bt.cd = Math.max(0, bt.cd - 1); bt.turn++;
+    if (bt.ehp <= 0) return bEnd(true);
+    if (state.hp <= 0) return bEnd(false);
+    bt.lock = false; bRender();
+  }
+  function bEnd(win) {
+    bt.over = true; bt.phase = 'end';
+    applyDecay();
+    let html;
+    if (win) {
+      const R = enemyReward(bt.n);
+      state.coins += R.coins; addXp(R.xp); state.joy = clamp(state.joy + 10);
+      state.arena = bt.n + 1;
+      haptic.ok();
+      const next = enemyFor(state.arena);
+      html = `<h2>🏆 Победа!</h2><p>${bt.E.e} ${esc(bt.E.name)} — повержен!</p>
+        <div class="g-chips"><span><span class="coin"></span>+${R.coins}</span><span>🌱 +${R.xp} опыта</span><span>💚 +10</span></div>
+        <p class="g-note">Следующий враг: ${next.e} ${esc(next.name)}${next.round > bt.E.round ? ' — новый круг, враги сильнее!' : ''}</p>
+        <div class="g-btns"><button class="wide-btn alt" data-bp="home">Домой</button><button class="wide-btn" data-bp="next" ${canFight() ? '' : 'disabled'}>Дальше</button></div>
+        ${canFight() ? '' : `<p class="g-note">Мало здоровья — отдых ~${hpWaitMin()} мин</p>`}`;
+    } else {
+      state.hp = 0; state.joy = clamp(state.joy - 15);
+      haptic.warn();
+      html = `<h2>😵 Поражение</h2><p>${bt.E.e} ${esc(bt.E.name)} оказался сильнее.</p>
+        <p class="g-note">Жабе нужно отдохнуть ~${hpWaitMin()} мин. Подрасти, прокачай уровень — и попробуй снова. Защита и спецприём помогают!</p>
+        <button class="wide-btn" data-bp="home">Домой</button>`;
+    }
+    save(true); bRender();
+    B.panel.innerHTML = html; B.panel.hidden = false;
+  }
+  function bSetup() {
+    const n = state.arena || 0;
+    bt = { n, E: enemyFor(n), S: stats(), log: [], phase: 'intro', lock: false, over: false, cd: 0, armT: 0, poison: 0, defend: false, turn: 0 };
+    bt.ehp = bt.E.hp;
+    $('bLog').innerHTML = '';
+    bRender(); bIntro();
+  }
+  function openBattle() {
+    if (busy || sheetOpen) return;
+    haptic.tap();
+    if (stage().water) { say('Драться смогу жабёнком 🐸', 2200); haptic.warn(); return; }
+    applyDecay();
+    if (!canFight()) { say(`Мало здоровья ❤️ Отдых ~${hpWaitMin()} мин`, 2400); haptic.warn(); return; }
+    setBusy(true);
+    $('bFrogAva').src = frogSpriteUrl();
+    B.el.classList.add('open');
+    bSetup();
+    if (tgAtLeast('6.1')) { tg.BackButton.onClick(closeBattle); tg.BackButton.show(); }
+  }
+  function closeBattle() {
+    if (!bt) return;
+    bt = null;
+    B.el.classList.remove('open');
+    if (tgAtLeast('6.1')) { tg.BackButton.offClick(closeBattle); tg.BackButton.hide(); }
+    setBusy(false);
+    applyDecay(); render(); save(true);
+    checkGrowth();
+  }
+  B.el.addEventListener('click', e => {
+    const a = e.target.closest('[data-b]'); if (a) return bAct(a.dataset.b);
+    const p = e.target.closest('[data-bp]'); if (!p || !bt) return;
+    if (p.dataset.bp === 'home') closeBattle();
+    if (p.dataset.bp === 'fight') {
+      bt.phase = 'fight'; B.panel.hidden = true; haptic.tap();
+      bLog(`${bt.E.e} ${esc(bt.E.name)} нападает! ${bt.S.spd >= bt.E.spd ? 'Ты быстрее — бьёшь первой.' : 'Враг быстрее — он бьёт первым.'}`);
+      bRender();
+    }
+    if (p.dataset.bp === 'next' && canFight()) bSetup();
+  });
+  $('bClose').addEventListener('click', closeBattle);
+  if (DEBUG) window.__battle = () => bt;
 
   // ================= Шторка: энциклопедия и выбор =================
   let sheetOpen = false, sheetLocked = false;
@@ -1350,11 +1729,36 @@
     openSheet('📖 Энциклопедия', 'Настоящие виды и стадии развития', html);
   }
 
+  const SPECIALS = {
+    dash:   { name: 'Рывок',          text: 'Удар в 1,7 раза сильнее' },
+    puff:   { name: 'Раздуться',      text: 'Броня ×2 на 3 удара врага и +15% здоровья' },
+    double: { name: 'Двойной удар',   text: 'Два удара подряд' },
+    poison: { name: 'Яд',             text: 'Удар и яд: 3 хода враг теряет здоровье, броня не спасает' },
+    chomp:  { name: 'Пасть пакмана',  text: 'Укус в 2,3 раза сильнее, сквозь броню' },
+  };
+  const statLine = m => Object.keys(m).filter(k => m[k] !== 1)
+    .map(k => `${STAT_INFO[k].ico}${m[k] > 1 ? '+' : '−'}${Math.round(Math.abs(m[k] - 1) * 100)}%`).join(' ');
+  const specialId = () => state.species ? SPECIES[state.species].special : 'dash';
+  function openStats() {
+    haptic.tap();
+    const S = stats();
+    if (!S) { openSheet('📊 Характеристики', stage().name, '<div class="lb-me">Головастики живут в воде и не дерутся. Характеристики появятся, когда жаба станет жабёнком 🐸</div>'); return; }
+    const box = k => `<div class="stat-box"><span>${STAT_INFO[k].ico} ${STAT_INFO[k].name}</span><b>${k === 'hp' ? `${Math.ceil(state.hp)}<small style="font-size:15px;color:var(--hint)"> / ${S.hp}</small>` : S[k]}</b><p>${STAT_INFO[k].hint}</p></div>`;
+    const sp = SPECIALS[specialId()];
+    const lvl = state.species ? `${SPECIES[state.species].name}, уровень ${frogLevel()}` : stage().name;
+    const arena = state.arena || 0;
+    openSheet('📊 Характеристики', lvl,
+      `<div class="stat-grid">${['hp', 'dmg', 'spd', 'arm'].map(box).join('')}</div>
+       <div class="lb-me">✨ <b style="font-size:15px">${sp.name}</b> — спецприём в бою: ${sp.text.toLowerCase()}.</div>
+       <div class="lb-me">Характеристики растут с каждой стадией и уровнем${state.species ? '' : ', а вид даст свои бонусы'}.<br>
+         ⚔️ Побеждено врагов: <b style="font-size:15px">${arena}</b> · 🦟 Рекорд охоты: <b style="font-size:15px">${state.bestHunt || 0}</b></div>`);
+  }
+
   function openChoice() {
     const opts = Object.entries(SPECIES).map(([id, s]) => `
       <div class="opt" data-id="${id}">
         <img src="${photoUrl(BOOK[id].file, 360)}" alt="${s.name}">
-        <div class="txt"><b>${s.name}</b><i>${s.latin}</i><span class="chip">${s.trait}</span><p>${s.bonus}</p></div>
+        <div class="txt"><b>${s.name}</b><i>${s.latin}</i><span class="chip">${s.trait}</span><p>${s.bonus}</p><p style="font-weight:700">${statLine(s.stats)}</p></div>
       </div>`).join('');
     const credits = Object.keys(SPECIES).map(id => `${BOOK[id].author} (${BOOK[id].lic})`).join(', ');
     openSheet('✨ Кем ты станешь?', 'Твоя жаба выросла. Выбор навсегда!',
@@ -1429,6 +1833,8 @@
   svg.addEventListener('click', pet);
   $('btnBook').addEventListener('click', openBook);
   $('btnHunt').addEventListener('click', openHunt);
+  $('statsCard').addEventListener('click', openStats);
+  $('btnBattle').addEventListener('click', openBattle);
 
   // ================= Цикл =================
   applyDecay();
