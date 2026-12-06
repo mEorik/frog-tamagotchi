@@ -8,7 +8,7 @@
 <script>
   // Версия игры. При каждом обновлении менять и здесь, и в version.txt — тогда игра сама
   // заметит, что в Telegram открыта старая сохранённая копия, и перезагрузится на новую.
-  window.BUILD = '2026-12-06.1';
+  window.BUILD = '2026-12-06.2';
   (function () {
     try {
       fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -241,8 +241,9 @@
   .wide-btn.alt { background: #e3ebe0; color: #1d2b1a; }
 
   /* ---------- Магазин ---------- */
-  .shop-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-  .shop-tab { border: 0; height: 38px; border-radius: 12px; background: rgba(127,127,127,.14); color: var(--text); font-family: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .shop-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .wide-btn.star { background: linear-gradient(#ffcf3a, #f5a300); color: #4a3000; }
+  .shop-tab { border: 0; height: 38px; border-radius: 12px; background: rgba(127,127,127,.14); color: var(--text); font-family: inherit; font-weight: 700; font-size: 12px; cursor: pointer; padding: 0 2px; white-space: nowrap; }
   .shop-tab.sel { background: var(--accent); color: #fff; }
   .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .shop-item { background: var(--card); border-radius: 16px; padding: 12px 10px 10px; display: grid; gap: 4px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,.06); border: 2px solid transparent; }
@@ -1541,6 +1542,21 @@
                     <rect x="-25" y="-6" width="50" height="6" fill="#e0a800"/><circle cx="0" cy="-15" r="3.6" fill="#e0412b"/>
                     <circle cx="-14" cy="-3" r="2.4" fill="#3a8dff"/><circle cx="14" cy="-3" r="2.4" fill="#2f9a3c"/>
                     <circle cx="-27" cy="-26" r="2.6" fill="#ffe680"/><circle cx="0" cy="-32" r="2.6" fill="#ffe680"/><circle cx="27" cy="-26" r="2.6" fill="#ffe680"/>` },
+    // только за звёзды Telegram
+    halo:   { ico: '😇', name: 'Нимб',              stars: true, bonus: { hp: 15, arm: 2 },
+              svg: `<ellipse cx="0" cy="-24" rx="27" ry="7.5" fill="none" stroke="#fff3a6" stroke-width="11" opacity=".45"/>
+                    <ellipse cx="0" cy="-24" rx="27" ry="7.5" fill="none" stroke="#ffcf2e" stroke-width="5"/>
+                    <ellipse cx="0" cy="-25.5" rx="25" ry="6" fill="none" stroke="#fff8d0" stroke-width="1.6" opacity=".9"/>
+                    <path d="M-34 -40 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5z M30 -44 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2z" fill="#ffe680"/>` },
+    dragon: { ico: '🐉', name: 'Шлем дракона',      stars: true, bonus: { hp: 10, dmg: 3, arm: 3 },
+              svg: `<path d="M-21 -22 Q-46 -38 -42 -64 Q-32 -44 -11 -31 Z" fill="#f1e6c6" stroke="#b8a070" stroke-width="1.2"/>
+                    <path d="M21 -22 Q46 -38 42 -64 Q32 -44 11 -31 Z" fill="#f1e6c6" stroke="#b8a070" stroke-width="1.2"/>
+                    <path d="M-30 2 Q-30 -35 0 -37 Q30 -35 30 2 Z" fill="#2f9a3c"/>
+                    <path d="M-30 2 Q-30 -35 0 -37 Q-14 -27 -16 2 Z" fill="#fff" opacity=".16"/>
+                    <g fill="none" stroke="#1d6329" stroke-width="1.4" opacity=".8"><path d="M-20 -12 q5 -6 10 0 q5 -6 10 0 q5 -6 10 0 q5 -6 10 0"/><path d="M-15 -23 q5 -6 10 0 q5 -6 10 0 q5 -6 10 0"/></g>
+                    <path d="M-11 -35 L-7 -48 L-3 -36 L1 -51 L5 -36 L9 -46 L12 -33 Z" fill="#e0412b"/>
+                    <rect x="-31" y="-4" width="62" height="7" rx="2" fill="#1d6329"/>
+                    <circle cx="-14" cy="-1" r="2.2" fill="#ffd23a"/><circle cx="14" cy="-1" r="2.2" fill="#ffd23a"/>` },
   };
   const WEAPONS = {
     thorn:   { ico: '🌵', name: 'Колючка',      price: 20,  bonus: { dmg: 2 } },
@@ -1548,7 +1564,18 @@
     dagger:  { ico: '🗡️', name: 'Кинжал',       price: 100, bonus: { dmg: 6 } },
     trident: { ico: '🔱', name: 'Трезубец',     price: 180, bonus: { dmg: 9, spd: 1 } },
     zap:     { ico: '⚡', name: 'Электроязык',  price: 300, bonus: { dmg: 12, spd: 2 } },
+    fire:    { ico: '🔥', name: 'Огненный язык', stars: true, bonus: { dmg: 15, spd: 2 } },   // только за звёзды
   };
+  // Витрина за звёзды Telegram. Цены и содержимое проверяет сервер (frog-leaderboard, STAR_ITEMS).
+  const STAR_SHOP = [
+    { id: 'starter',   ico: '🎁', name: 'Набор новичка', text: '200 монеток, 3 зелья здоровья и 🗡️ кинжал', stars: 30, once: true },
+    { id: 'coins100',  ico: '💰', name: '100 монеток',  text: 'Монетки сразу на счёт', stars: 25 },
+    { id: 'coins300',  ico: '💰', name: '300 монеток',  text: 'Выгоднее на 20%', stars: 60 },
+    { id: 'coins1000', ico: '💎', name: '1000 монеток', text: 'Выгоднее на 40%', stars: 150 },
+    { id: 'halo',   hat: 'halo',     stars: 50,  once: true },
+    { id: 'dragon', hat: 'dragon',   stars: 100, once: true },
+    { id: 'fire',   weapon: 'fire',  stars: 75,  once: true },
+  ];
   const ITEMS = {
     potion:  { ico: '🧪', name: 'Зелье здоровья', price: 12, text: '+50% здоровья' },
     grub:    { ico: '🐛', name: 'Жирная гусеница', price: 8, text: 'Сытость +60' },
@@ -1600,16 +1627,44 @@
       sub = bonusText(it.bonus);
       btn = owns(id)
         ? `<button class="wide-btn ${on ? 'alt' : ''}" data-shop="wear" data-slot="${slot}" data-id="${id}">${on ? 'Снять' : 'Надеть'}</button>`
-        : `<button class="wide-btn" data-shop="buy" data-kind="${kind}" data-id="${id}" ${state.coins >= it.price ? '' : 'disabled'}><span class="coin"></span> ${it.price}</button>`;
+        : it.stars
+          ? `<button class="wide-btn star" data-shop="tab" data-id="stars">⭐ за звёзды</button>`
+          : `<button class="wide-btn" data-shop="buy" data-kind="${kind}" data-id="${id}" ${state.coins >= it.price ? '' : 'disabled'}><span class="coin"></span> ${it.price}</button>`;
       if (on) sub += ' · <b>надето</b>';
     }
     return `<div class="shop-item ${kind !== 'items' && state[kind === 'hats' ? 'hat' : 'weapon'] === id ? 'on' : ''}">
-      <div class="shop-ico">${kind === 'hats' ? `<svg viewBox="-42 -72 84 80" width="64" height="58">${it.svg}</svg>` : it.ico}</div><b>${it.name}</b><span>${sub}</span>${btn}</div>`;
+      <div class="shop-ico">${kind === 'hats' ? hatIcon(id) : it.ico}</div><b>${it.name}</b><span>${sub}</span>${btn}</div>`;
+  }
+  const hatIcon = id => `<svg viewBox="-42 -72 84 80" width="64" height="58">${HATS[id].svg}</svg>`;
+  function starCard(o) {
+    const g = o.hat ? HATS[o.hat] : o.weapon ? WEAPONS[o.weapon] : null;
+    const name = g ? g.name : o.name, text = g ? `${o.hat ? 'Шляпа' : 'Оружие'}: ${bonusText(g.bonus)}` : o.text;
+    const ico = o.hat ? hatIcon(o.hat) : g ? g.ico : o.ico;
+    const done = o.once && ((state.starBought || []).includes(o.id) || (g && owns(o.hat || o.weapon)));
+    return `<div class="shop-item ${done ? 'on' : ''}"><div class="shop-ico">${ico}</div><b>${name}</b><span>${text}${o.once && !done ? ' · один раз' : ''}</span>
+      ${done ? '<button class="wide-btn alt" disabled>Куплено ✓</button>'
+             : `<button class="wide-btn star" data-shop="stars" data-id="${o.id}" ${canPayStars() && !starBusy ? '' : 'disabled'}>⭐ ${o.stars}</button>`}</div>`;
   }
   function shopRender() {
+    if (shopTab === 'stars') return starRender();
     const list = { hats: HATS, weapons: WEAPONS, items: ITEMS }[shopTab];
-    const tabs = [['hats', '🎩 Шляпы'], ['weapons', '⚔️ Оружие'], ['items', '🎒 Предметы']]
+    const tabs = shopTabs();
+    renderShopBody(tabs, list);
+  }
+  function shopTabs() {
+    return [['hats', '🎩 Шляпы'], ['weapons', '⚔️ Оружие'], ['items', '🎒 Вещи'], ['stars', '⭐ Звёзды']]
       .map(([k, t]) => `<button class="shop-tab ${shopTab === k ? 'sel' : ''}" data-shop="tab" data-id="${k}">${t}</button>`).join('');
+  }
+  function starRender() {
+    $('sheetSub').innerHTML = `У тебя <span class="coin"></span> <b>${Math.floor(state.coins)}</b>`;
+    const note = canPayStars()
+      ? 'Оплата звёздами Telegram. Покупка приходит в игру сразу после оплаты.'
+      : 'Покупки за звёзды работают, когда игра открыта в Telegram.';
+    $('sheetBody').innerHTML = `<div class="shop-tabs">${shopTabs()}</div><div class="g-note" style="font-size:13px;color:var(--hint)">${note}</div>
+      <div class="shop-grid">${STAR_SHOP.map(starCard).join('')}</div>
+      <div class="g-note" style="font-size:12px;color:var(--hint)">Проблема с покупкой — напиши боту /paysupport. Условия — /terms.</div>`;
+  }
+  function renderShopBody(tabs, list) {
     const note = {
       hats: stats() ? 'Шляпа видна на жабе и даёт бонусы.' : 'Шляпу будет видно, когда жаба станет жабёнком.',
       weapons: 'Оружие прибавляет урон — в боях и против кузнечиков на охоте.',
@@ -1618,6 +1673,59 @@
     $('sheetSub').innerHTML = `У тебя <span class="coin"></span> <b>${Math.floor(state.coins)}</b>`;
     $('sheetBody').innerHTML = `<div class="shop-tabs">${tabs}</div><div class="g-note" style="font-size:13px;color:var(--hint)">${note}</div>
       <div class="shop-grid">${Object.entries(list).map(([id, it]) => shopCard(shopTab, id, it)).join('')}</div>`;
+  }
+
+  // ---- Покупки за звёзды: счёт открывает Telegram, оплату подтверждает сервер, товар забираем с сервера
+  const canPayStars = () => !!LEADERBOARD_API && inTelegram() && tgAtLeast('6.1') && typeof tg.openInvoice === 'function';
+  let starBusy = false;
+  const apiPost = (path, data) => fetch(LEADERBOARD_API + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ initData: tg.initData }, data)),
+  });
+  function grantStar(p) {
+    const g = p.grant || {};
+    if (g.coins) state.coins += g.coins;
+    if (g.items) for (const k in g.items) state.items[k] = (state.items[k] || 0) + g.items[k];
+    if (g.hat && HATS[g.hat]) { if (!owns(g.hat)) state.owned.push(g.hat); state.hat = g.hat; }
+    if (g.weapon && WEAPONS[g.weapon]) { if (!owns(g.weapon)) state.owned.push(g.weapon); state.weapon = g.weapon; }
+  }
+  async function syncPurchases(tries) {
+    if (!canPayStars() || !cloudReady) return;
+    for (let i = 0; i < (tries || 1); i++) {
+      if (i) await sleep(1500);
+      let d;
+      try { const r = await apiPost('/purchases', {}); if (!r.ok) continue; d = await r.json(); } catch (e) { continue; }
+      state.starBought = d.bought || [];
+      state.paid = state.paid || [];
+      const fresh = (d.purchases || []).filter(x => !state.paid.includes(x.id));
+      if (fresh.length) {
+        applyDecay();
+        fresh.forEach(grantStar);
+        state.paid = state.paid.concat(fresh.map(x => x.id)).slice(-300);
+        fixHp(); buildCreature(); render(); save(true);
+        haptic.ok();
+        say(fresh.length > 1 ? 'Покупки получены! ⭐' : `Получено: ${(STAR_SHOP.find(o => o.id === fresh[0].item) || {}).name || (HATS[fresh[0].grant.hat] || WEAPONS[fresh[0].grant.weapon] || {}).name || 'покупка'} ⭐`, 2600);
+      }
+      // уже выданные отмечаем на сервере (после сохранения — чтобы покупка не потерялась)
+      if ((d.purchases || []).length) apiPost('/claim', { ids: d.purchases.map(x => x.id) }).catch(() => {});
+      if (sheetOpen && $('sheetTitle').textContent === '🛒 Магазин') shopRender();
+      if (fresh.length) return;
+    }
+  }
+  if (DEBUG) window.__grant = g => { grantStar({ grant: g }); fixHp(); buildCreature(); render(); save(true); };   // для локальных тестов
+  async function buyStars(id) {
+    if (starBusy) return;
+    if (!canPayStars()) { say('Покупки за звёзды — в Telegram ⭐', 2200); return; }
+    starBusy = true; shopRender(); haptic.tap();
+    try {
+      const r = await apiPost('/invoice', { item: id });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.link) { say(d.error === 'already bought' ? 'Это уже куплено ✨' : 'Не получилось открыть оплату 😔', 2400); haptic.warn(); return; }
+      tg.openInvoice(d.link, status => {
+        if (status === 'paid') syncPurchases(8);   // сервер получает оплату от Telegram почти сразу — ждём до ~10 секунд
+        else if (status === 'failed') { say('Оплата не прошла 😔', 2200); haptic.warn(); }
+      });
+    } catch (e) { say('Нет связи с сервером 😔', 2200); haptic.warn(); }
+    finally { starBusy = false; shopRender(); }
   }
   function openShop() {
     if (busy) return;
@@ -1651,6 +1759,7 @@
       haptic.tap();
     }
     if (act === 'use') useItem(id);
+    if (act === 'stars') return buyStars(id);
     fixHp(); render(); save(true); shopRender();
     if (act === 'use' && id === 'grow') checkGrowth();
   });
@@ -2025,7 +2134,7 @@
   if (cloud) {
     setBusy(true);   // пока ждём облако, кнопки не работают — чтобы действие не потерялось
     let done = false;
-    const cloudLoaded = () => { if (done) return; done = true; cloudReady = true; setBusy(false); save(true); setTimeout(checkGrowth, 300); };
+    const cloudLoaded = () => { if (done) return; done = true; cloudReady = true; setBusy(false); save(true); setTimeout(checkGrowth, 300); setTimeout(() => syncPurchases(1), 800); };
     setTimeout(cloudLoaded, 4000);   // облако не ответило — играем с тем, что есть
     cloud.getItem(KEY, (err, val) => {
       if (!err && val && !reset) {
@@ -2041,7 +2150,7 @@
   }
   const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   setTimeout(() => say(user ? `Привет, ${user.first_name}! 💚` : (stage().water ? 'Буль! Привет! 💚' : 'Ква! Привет! 💚'), 2200), 400);
-  if (!cloud) setTimeout(checkGrowth, 600);   // с облаком — после его загрузки
+  if (!cloud) { setTimeout(checkGrowth, 600); setTimeout(() => syncPurchases(1), 1500); }   // с облаком — после его загрузки
   setTimeout(() => submitScore(true), 3000);
   setInterval(() => submitScore(false), 60 * 1000);   // сама отправка — не чаще раза в 5 минут
 
