@@ -8,7 +8,7 @@
 <script>
   // Версия игры. При каждом обновлении менять и здесь, и в version.txt — тогда игра сама
   // заметит, что в Telegram открыта старая сохранённая копия, и перезагрузится на новую.
-  window.BUILD = '2026-12-08.4';
+  window.BUILD = '2026-12-08.5';
   (function () {
     try {
       fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -1869,8 +1869,8 @@
         { e: '🦟', name: 'Комар-великан',   hp: 14, dmg: 4,  spd: 9, arm: 0, loot: [['grub', .3]] },
         { e: '🦐', name: 'Бокоплав',        hp: 22, dmg: 5,  spd: 7, arm: 1, loot: [['grub', .25], ['soap', .2]] },
         { e: '🐟', name: 'Ёрш',             hp: 30, dmg: 6,  spd: 7, arm: 1, loot: [['potion', .25], ['grow', .05]] },
-        { e: '🦞', name: 'Рак',             hp: 40, dmg: 8,  spd: 5, arm: 3, loot: [['potion', .2], ['claw', .15]] },
-        { e: '🐢', name: 'Болотная черепаха', f: 1, hp: 60, dmg: 9, spd: 4, arm: 3, boss: true, loot: [['shell', 1], ['potion', 1], ['grow', .3]] },
+        { e: '🦞', name: 'Рак',             hp: 40, dmg: 8,  spd: 5, arm: 3, loot: [['potion', .2], ['claw', .06]] },
+        { e: '🐢', name: 'Болотная черепаха', f: 1, hp: 60, dmg: 9, spd: 4, arm: 3, boss: true, loot: [['shell', .3], ['potion', 1], ['grow', .3]] },
       ],
       pos: [[22, 88], [62, 81], [81, 64], [42, 54], [20, 35], [55, 12]],
       // вода посередине, берег песком, остров с черепахой наверху; путь — деревянные мостки
@@ -1888,11 +1888,11 @@
       enemies: [
         { e: '🐜', name: 'Муравей-солдат', hp: 22,  dmg: 4,  spd: 6,  arm: 0, loot: [['grub', .35], ['soap', .15]] },
         { e: '🕷️', name: 'Паук-крестовик', hp: 30,  dmg: 6,  spd: 7,  arm: 1, loot: [['soap', .25], ['potion', .2]] },
-        { e: '🐝', name: 'Шмель',          hp: 42,  dmg: 9,  spd: 9,  arm: 2, loot: [['potion', .25], ['stinger', .12]] },
+        { e: '🐝', name: 'Шмель',          hp: 42,  dmg: 9,  spd: 9,  arm: 2, loot: [['potion', .25], ['stinger', .05]] },
         { e: '🦎', name: 'Ящерица', f: 1,        hp: 60,  dmg: 10, spd: 10, arm: 2, loot: [['grub', .3], ['potion', .3]] },
         { e: '🐁', name: 'Полёвка', f: 1,        hp: 75,  dmg: 12, spd: 9,  arm: 3, loot: [['grub', .4], ['grow', .1]] },
-        { e: '🐍', name: 'Уж',             hp: 95,  dmg: 14, spd: 8,  arm: 4, loot: [['potion', .35], ['grow', .15], ['fang', .1]] },
-        { e: '🦅', name: 'Ястреб',         hp: 130, dmg: 17, spd: 12, arm: 5, boss: true, loot: [['feather', 1], ['potion', 1], ['grow', .5]] },
+        { e: '🐍', name: 'Уж',             hp: 95,  dmg: 14, spd: 8,  arm: 4, loot: [['potion', .35], ['grow', .15], ['fang', .04]] },
+        { e: '🦅', name: 'Ястреб',         hp: 130, dmg: 17, spd: 12, arm: 5, boss: true, loot: [['feather', .25], ['potion', 1], ['grow', .5]] },
       ],
       pos: [[24, 89], [66, 81], [83, 64], [45, 55], [17, 40], [57, 28], [50, 9]],
       // поляна: светлые и тёмные пятна травы, деревья и кусты по краям, грунтовая тропинка
@@ -1923,10 +1923,23 @@
   const DUP_COINS = 25;   // за снаряжение, которое уже есть
   const gIco = (id, g) => HATS[id] ? `<svg viewBox="-42 -80 84 88" width="22" height="22" style="vertical-align:-5px">${HATS[id].svg}</svg>` : g.ico;   // шляпы — рисунком
   const lootInfo = id => ITEMS[id] ? { kind: 'item', g: ITEMS[id] } : HATS[id] ? { kind: 'hat', g: HATS[id] } : { kind: 'weapon', g: WEAPONS[id] };
+  // Уникальное снаряжение: каждая победа без него поднимает шанс ещё на базовый (5% → 10% → 15%…), до 100%.
+  const isGear = id => !ITEMS[id];
+  const lootTries = id => (state.lootTry && state.lootTry[id]) || 0;
+  const lootChance = (id, ch) => isGear(id) && !owns(id) ? Math.min(1, ch * (1 + lootTries(id))) : ch;
   function rollLoot(E) {
     const out = [];
-    for (const [id, ch] of E.loot) {
-      if (Math.random() >= ch) continue;
+    out.up = [];   // чья вероятность выросла
+    for (const [id, base] of E.loot) {
+      const ch = lootChance(id, base);
+      if (Math.random() >= ch) {
+        if (isGear(id) && !owns(id)) {
+          state.lootTry = state.lootTry || {}; state.lootTry[id] = lootTries(id) + 1;
+          out.up.push({ id, g: lootInfo(id).g, ch: lootChance(id, base) });
+        }
+        continue;
+      }
+      if (isGear(id) && state.lootTry) delete state.lootTry[id];
       const { kind, g } = lootInfo(id);
       if (kind === 'item') { state.items[id] = (state.items[id] || 0) + 1; out.push({ id, kind, g }); }
       else if (owns(id)) { state.coins += DUP_COINS; out.push({ id, kind: 'dup', g }); }
@@ -1935,8 +1948,8 @@
     return out;
   }
   const lootChips = E => E.loot.map(([id, ch]) => {
-    const { kind, g } = lootInfo(id), has = kind !== 'item' && owns(id);
-    return `<span class="${has ? 'has' : ''}" title="${esc(g.name)}">${gIco(id, g)} ${Math.round(ch * 100)}%${has ? ' ✓' : ''}</span>`;
+    const { kind, g } = lootInfo(id), has = kind !== 'item' && owns(id), up = isGear(id) && !has && lootTries(id) > 0;
+    return `<span class="${has ? 'has' : ''}" title="${esc(g.name)}"${up ? ' style="background:#fff0d6;color:#c05a10"' : ''}>${gIco(id, g)} ${Math.round(lootChance(id, ch) * 100)}%${up ? '⬆' : ''}${has ? ' ✓' : ''}</span>`;
   }).join('');
 
   const M = { el: $('map') };
@@ -2254,6 +2267,7 @@
         ${loot.length ? `<p style="font-weight:800">🎁 Добыча</p><div class="g-chips">${chips}</div>` : '<p class="g-note">Добычи в этот раз нет</p>'}
         ${fresh.map(x => `<div class="loot-new">Новое снаряжение: <b>${gIco(x.id, x.g)} ${esc(x.g.name)}</b> (${bonusText(x.g.bonus)})<br>
           <button class="wide-btn" style="height:40px;margin-top:6px" data-bp="wear" data-slot="${x.kind}" data-id="${x.id}">Надеть</button></div>`).join('')}
+        ${loot.up.map(x => `<p class="g-note">⬆ Шанс на ${gIco(x.id, x.g)} ${esc(x.g.name)} вырос до <b>${Math.round(x.ch * 100)}%</b></p>`).join('')}
         ${newLoc ? `<p style="font-weight:800">🎉 ${LOCS[loc].name} пройден! Открыт новый край: ${LOCS[newLoc].ico} ${LOCS[newLoc].name}</p>`
           : cleared ? `<p class="g-note">🎉 ${LOCS[loc].name} пройден! Здесь животные стали сильнее — и награды больше.</p>`
           : `<p class="g-note">Дальше по тропинке: ${next.e} ${esc(next.name)}</p>`}
