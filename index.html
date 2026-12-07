@@ -8,7 +8,7 @@
 <script>
   // Версия игры. При каждом обновлении менять и здесь, и в version.txt — тогда игра сама
   // заметит, что в Telegram открыта старая сохранённая копия, и перезагрузится на новую.
-  window.BUILD = '2026-12-07.1';
+  window.BUILD = '2026-12-07.2';
   (function () {
     try {
       fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -156,7 +156,7 @@
   .btn.feed { background: linear-gradient(#ffaf4d, #ff8a3d); }
   .btn.wash { background: linear-gradient(#5cc4ff, #3a8dff); }
 
-  /* ---------- Шторка (энциклопедия / выбор) ---------- */
+  /* ---------- Шторка (окна снизу) ---------- */
   .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center;
     opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 10; }
   .sheet-bg.open { opacity: 1; pointer-events: auto; }
@@ -309,7 +309,6 @@
       <div class="coins" id="coins" title="Монетки"><span class="coin"></span><span id="coinVal">0</span></div>
       <button class="icon-btn" id="btnBoard" title="Рейтинг">🏆</button>
       <button class="icon-btn" id="btnShop" title="Магазин">🛒</button>
-      <button class="icon-btn" id="btnBook" title="Энциклопедия">📖</button>
     </div>
   </header>
 
@@ -1967,7 +1966,7 @@
   $('bClose').addEventListener('click', closeBattle);
   if (DEBUG) window.__battle = () => bt;
 
-  // ================= Шторка: энциклопедия и выбор =================
+  // ================= Шторка (окна снизу) =================
   let sheetOpen = false, sheetLocked = false;
   function openSheet(title, sub, bodyHtml, footHtml, locked) {
     $('sheetTitle').textContent = title;
@@ -1986,31 +1985,6 @@
     const a = e.target.closest('[data-href]');
     if (a) { e.preventDefault(); openLink(a.dataset.href); }
   });
-
-  const credit = b => `<div class="credit">Фото: ${b.author}, ${b.lic} · <a href="#" data-href="${pageUrl(b.file)}">Wikimedia Commons</a></div>`;
-
-  function openBook() {
-    haptic.tap();
-    const cur = stageIdx();
-    const ids = STAGES.map(s => s.id).concat(Object.keys(SPECIES));
-    const html = ids.map((id, i) => {
-      const b = BOOK[id], isSpecies = i >= STAGES.length;
-      const unlocked = isSpecies ? cur >= 4 || !!state.species : i <= cur;
-      const isNow = isSpecies ? state.species === id : (!state.species && i === cur);
-      const tag = isSpecies ? `<span class="chip ${isNow ? 'now' : ''}">${SPECIES[id].trait}${isNow ? ' · это ты' : ''}</span>`
-                            : `<span class="chip ${isNow ? 'now' : ''}">Стадия ${i + 1}${isNow ? ' · сейчас' : ''}</span>`;
-      return `<div class="entry ${unlocked ? '' : 'locked'}">
-        <img src="${photoUrl(b.file)}" alt="${b.title}" loading="lazy">
-        <div class="txt">
-          <h3>${unlocked ? b.title : '🔒 Пока не открыто'}<span>${isSpecies ? 'взрослая форма' : ''}</span></h3>
-          ${unlocked ? `<i>${b.latin}</i>` : ''}
-          ${tag}
-          <p>${unlocked ? b.text : (isSpecies ? 'Откроется, когда жаба подрастёт до молодой.' : 'Расти дальше, чтобы узнать, что будет.')}</p>
-          ${unlocked ? credit(b) : ''}
-        </div></div>`;
-    }).join('');
-    openSheet('📖 Энциклопедия', 'Настоящие виды и стадии развития', html);
-  }
 
   const SPECIALS = {
     dash:   { name: 'Рывок',          text: 'Удар в 1,7 раза сильнее' },
@@ -2115,7 +2089,6 @@
   $('btnBoard').addEventListener('click', openBoard);
   btnWash.addEventListener('click', wash);
   svg.addEventListener('click', pet);
-  $('btnBook').addEventListener('click', openBook);
   $('btnHunt').addEventListener('click', openHunt);
   $('statsCard').addEventListener('click', openStats);
   $('btnShop').addEventListener('click', openShop);
