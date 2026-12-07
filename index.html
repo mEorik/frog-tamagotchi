@@ -8,7 +8,7 @@
 <script>
   // Версия игры. При каждом обновлении менять и здесь, и в version.txt — тогда игра сама
   // заметит, что в Telegram открыта старая сохранённая копия, и перезагрузится на новую.
-  window.BUILD = '2026-12-08.3';
+  window.BUILD = '2026-12-08.4';
   (function () {
     try {
       fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -305,11 +305,26 @@
   .m-tree::after { width: 55%; height: 55%; right: -16%; top: 8%; }
   .m-bush { background: radial-gradient(circle at 38% 35%, #8fd66a 0 20%, #5aa83f 60%, #3f8530); box-shadow: 4px 5px 0 rgba(20,60,10,.25); }
   .m-stone { background: radial-gradient(circle at 38% 32%, #e3e3dc, #a9a99f 70%); box-shadow: 3px 4px 0 rgba(0,0,0,.18); border-radius: 46% 54% 50% 50%; }
-  .m-locs { display: flex; gap: 6px; }
-  .m-loc { flex: 1; border: 0; height: 36px; border-radius: 99px; background: rgba(255,255,255,.55); color: #1d2b1a; font-family: inherit;
-    font-weight: 800; font-size: 14px; cursor: pointer; }
-  .m-loc.sel { background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
-  .m-loc.locked { opacity: .65; }
+  .map { overflow: hidden; }
+  .map .b-top { justify-content: flex-start; gap: 8px; position: relative; z-index: 2; }
+  .map .b-top .g-x.m-back { margin-left: 0; font-size: 22px; font-weight: 900; line-height: 1; }
+  .m-world { position: relative; flex: 1; min-height: 300px; transition: transform .42s ease-in, opacity .42s ease-in; }
+  .m-world.zoom { transform: scale(3.2); opacity: 0; pointer-events: none; }
+  .m-world[hidden], .m-view[hidden] { display: none; }
+  .m-view { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .m-view.pop { animation: mpop .38s ease-out; }
+  @keyframes mpop { from { transform: scale(.8); opacity: 0; } }
+  .m-region { position: absolute; transform: translate(-50%, -50%); border: 0; background: transparent; border-radius: 50%; cursor: pointer; padding: 0;
+    font-family: inherit; color: #1d2b1a; -webkit-tap-highlight-color: transparent; }
+  .m-region:active .m-rlabel { transform: translate(-50%, 0) scale(.94); }
+  .m-region.locked::before { content: ""; position: absolute; inset: 6%; border-radius: 50%; background: rgba(50,60,50,.3); }
+  .m-rlabel { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); background: #fff; border-radius: 16px; padding: 6px 14px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.22); white-space: nowrap; display: grid; gap: 1px; text-align: center; transition: transform .15s; }
+  .m-rlabel b { font-size: 16px; }
+  .m-rlabel small { font-size: 11px; font-weight: 700; color: #6b7b8c; }
+  .m-region.here .m-rlabel { box-shadow: 0 0 0 3px #ff8a3d, 0 4px 12px rgba(0,0,0,.22); }
+  .m-toast { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: 88%; background: #fff; border-radius: 14px; padding: 10px 12px;
+    font-size: 13px; font-weight: 700; color: #d4651a; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.2); z-index: 3; }
   .m-pad { position: absolute; width: 34px; height: 24px; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
     background: conic-gradient(from 70deg, transparent 0 26deg, #4fae3f 26deg); box-shadow: inset 0 -3px 0 rgba(0,0,0,.12); opacity: .9; }
   .m-pad.f::after { content: ""; position: absolute; left: 11px; top: 6px; width: 10px; height: 10px; border-radius: 50%;
@@ -396,10 +411,12 @@
 </div>
 
 <div class="map" id="map">
-  <div class="b-top"><b id="mTitle">🗺️ Карта</b><button class="g-x" id="mClose">✕</button></div>
-  <div class="m-locs" id="mLocs"></div>
-  <div class="m-field" id="mField"></div>
-  <div class="m-info" id="mInfo"></div>
+  <div class="b-top"><button class="g-x m-back" id="mBack" hidden>‹</button><b id="mTitle">🗺️ Карта</b><button class="g-x" id="mClose">✕</button></div>
+  <div class="m-world" id="mWorld"></div>
+  <div class="m-view" id="mView" hidden>
+    <div class="m-field" id="mField"></div>
+    <div class="m-info" id="mInfo"></div>
+  </div>
 </div>
 
 <div class="battle" id="battle">
@@ -1923,14 +1940,101 @@
   }).join('');
 
   const M = { el: $('map') };
-  let mapSel = null, mapOpen = false, mapLoc = 'pond', mapMsg = '';
+  let mapSel = null, mapOpen = false, mapLoc = 'pond', mapView = 'world';
+  function mDeco([e, x, y, sz]) {   // украшения вида сверху
+    const pos = `left:${x}%;top:${y}%`;
+    if (e === 'tree' || e === 'bush' || e === 'stone') return `<div class="m-${e}" style="${pos};width:${sz}px;height:${sz}px"></div>`;
+    if (e.startsWith('pad')) return `<div class="m-${e}" style="${pos};transform:translate(-50%,-50%) rotate(${(x * 7 + y * 3) % 360}deg)"></div>`;
+    if (e === 'wave') return `<div class="m-wave" style="${pos}"></div>`;
+    return `<div class="m-deco" style="${pos}">${e}</div>`;
+  }
+  const WATER_GRAD = id => `<radialGradient id="${id}" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#7fd0ee"/><stop offset=".7" stop-color="#4fb0d8"/><stop offset="1" stop-color="#3a96c4"/></radialGradient>`;
+
+  // ---- Карта мира: локации — места на карте; нажал — карта приближается и открывается локация
+  const WORLD = {   // центр и размер области, % карты
+    pond:   { x: 40, y: 73, w: 70, h: 34 },
+    meadow: { x: 56, y: 27, w: 80, h: 38 },
+  };
+  const WORLD_DECO = [
+    ['🌼', 38, 20], ['🌸', 70, 16], ['🌷', 50, 34], ['🌼', 74, 32], ['🌸', 30, 30], ['🍄', 62, 22],
+    ['pad f', 26, 72], ['pad', 52, 80], ['pad', 46, 66], ['wave', 34, 82], ['wave', 58, 70],
+    ['tree', 4, 6, 56], ['tree', 96, 4, 48], ['tree', 6, 44, 50], ['tree', 95, 50, 58], ['tree', 96, 93, 54], ['tree', 3, 95, 46], ['tree', 22, 6, 34],
+    ['bush', 84, 64, 30], ['bush', 16, 52, 24], ['bush', 80, 42, 24], ['bush', 74, 94, 26], ['stone', 24, 50, 14], ['stone', 88, 80, 12], ['stone', 10, 22, 12],
+  ];
+  function locStatus(id) {
+    const L = locLen(id), n = prog(id), round = Math.floor(n / L);
+    if (!locOpen(id)) {
+      const prev = LOCS[LOC_ORDER[LOC_ORDER.indexOf(id) - 1]], boss = prev.enemies[prev.enemies.length - 1];
+      return `откроется после босса ${boss.e}`;
+    }
+    if (round) return `пройден ✓ · сложность ${round + 1}: ${n % L} / ${L}`;
+    return n ? `пройдено ${n} / ${L}` : `${L} животных · новое!`;
+  }
+  function worldRender() {
+    const R = WORLD;
+    $('mWorld').innerHTML = `
+      <svg class="m-ground" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs>${WATER_GRAD('mWaterW')}</defs>
+        <ellipse cx="56" cy="27" rx="38" ry="19" fill="#a8dc80"/><ellipse cx="56" cy="27" rx="30" ry="14" fill="#b6e48e"/>
+        <path d="M40 57 C60 55 75 62 74 73 C73 86 58 91 40 90 C21 89 7 84 8 72 C9 61 22 58 40 57 Z" fill="#e3cf98" stroke="#e3cf98" stroke-width="9" vector-effect="non-scaling-stroke"/>
+        <path d="M40 57 C60 55 75 62 74 73 C73 86 58 91 40 90 C21 89 7 84 8 72 C9 61 22 58 40 57 Z" fill="url(#mWaterW)"/>
+        <polyline points="46,56 60,51 50,46 55,42" fill="none" stroke="#b89a62" stroke-width="15" opacity=".55" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        <polyline points="46,56 60,51 50,46 55,42" fill="none" stroke="#dcc48f" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      ${WORLD_DECO.map(mDeco).join('')}
+      ${LOC_ORDER.map(id => `<button class="m-region ${locOpen(id) ? '' : 'locked'} ${id === mapLoc ? 'here' : ''}" data-region="${id}"
+          style="left:${R[id].x}%;top:${R[id].y}%;width:${R[id].w}%;height:${R[id].h}%">
+          <span class="m-rlabel"><b>${locOpen(id) ? LOCS[id].ico : '🔒'} ${LOCS[id].name}</b><small>${locStatus(id)}</small></span></button>`).join('')}
+      <img class="m-frog" src="${frogSpriteUrl()}" alt="" style="left:${R[mapLoc].x - 4}%;top:${R[mapLoc].y + 2}%">`;
+  }
+  function mapTop() {
+    $('mBack').hidden = mapView !== 'loc';
+    if (mapView === 'world') { $('mTitle').textContent = '🗺️ Карта'; return; }
+    const L = locLen(mapLoc), round = Math.floor(prog(mapLoc) / L);
+    $('mTitle').textContent = `${LOCS[mapLoc].ico} ${LOCS[mapLoc].name}` + (round ? ` · сложность ${round + 1}` : '');
+  }
+  let mapToastT = 0;
+  function mapToast(text) {
+    $('mWorld').querySelectorAll('.m-toast').forEach(t => t.remove());
+    const t = document.createElement('div'); t.className = 'm-toast'; t.textContent = text;
+    $('mWorld').appendChild(t);
+    clearTimeout(mapToastT); mapToastT = setTimeout(() => t.remove(), 2600);
+  }
+  function enterLoc(id) {   // приближаем карту к локации и открываем её
+    if (mapView !== 'world') return;
+    const w = $('mWorld');
+    mapLoc = state.mapLoc = id; mapSel = null; mapView = 'zooming';
+    haptic.tap();
+    w.style.transformOrigin = `${WORLD[id].x}% ${WORLD[id].y}%`;
+    w.classList.add('zoom');
+    setTimeout(() => {
+      if (!mapOpen || mapView !== 'zooming') return;
+      mapView = 'loc';
+      w.hidden = true; w.classList.remove('zoom');
+      const v = $('mView'); v.hidden = false; v.classList.remove('pop'); void v.offsetWidth; v.classList.add('pop');
+      mapRender();
+    }, 400);
+  }
+  function showWorld(animate) {   // назад на карту мира: локация «отдаляется»
+    mapView = 'world';
+    $('mView').hidden = true;
+    const w = $('mWorld');
+    worldRender(); mapTop();
+    w.hidden = false;
+    if (animate) {
+      w.style.transformOrigin = `${WORLD[mapLoc].x}% ${WORLD[mapLoc].y}%`;
+      w.style.transition = 'none'; w.classList.add('zoom'); void w.offsetWidth;
+      w.style.transition = 'transform .38s ease-out, opacity .38s ease-out'; w.classList.remove('zoom');
+      setTimeout(() => { w.style.transition = ''; }, 420);
+    }
+  }
+  function mapBackBtn() { if (mapView === 'loc') { haptic.tap(); showWorld(true); } else closeMap(); }
+
   function mapRender() {
     const Lc = LOCS[mapLoc], EN = Lc.enemies, L = EN.length, P = Lc.pos;
     const n = prog(mapLoc), round = Math.floor(n / L), cur = n % L;
     if (mapSel == null) mapSel = cur;
-    $('mTitle').textContent = `🗺️ ${Lc.name}` + (round ? ` · сложность ${round + 1}` : '');
-    $('mLocs').innerHTML = LOC_ORDER.map(id => `<button class="m-loc ${id === mapLoc ? 'sel' : ''} ${locOpen(id) ? '' : 'locked'}" data-loc="${id}">
-      ${locOpen(id) ? LOCS[id].ico : '🔒'} ${LOCS[id].name}</button>`).join('');
+    mapTop();
     const pt = i => P[i].join(',');
     const all = P.map((_, i) => pt(i)).join(' '), done = P.slice(0, cur + 1).map((_, i) => pt(i)).join(' ');
     const [fx, fy] = P[cur];
@@ -1941,16 +2045,10 @@
       : line(all, 'stroke="#b89a62" stroke-width="19" opacity=".55"') + line(all, 'stroke="#dcc48f" stroke-width="15"')
         + line(all, 'stroke="#c4a771" stroke-width="2" stroke-dasharray="1 7" opacity=".9"')
         + (cur ? line(done, 'stroke="#a88a55" stroke-width="4" stroke-dasharray="1 6" opacity=".9"') : '');
-    const deco = ([e, x, y, sz]) => {
-      const pos = `left:${x}%;top:${y}%`;
-      if (e === 'tree' || e === 'bush' || e === 'stone') return `<div class="m-${e}" style="${pos};width:${sz}px;height:${sz}px"></div>`;
-      if (e.startsWith('pad')) return `<div class="m-${e}" style="${pos};transform:translate(-50%,-50%) rotate(${(x * 7 + y * 3) % 360}deg)"></div>`;
-      if (e === 'wave') return `<div class="m-wave" style="${pos}"></div>`;
-      return `<div class="m-deco" style="${pos}">${e}</div>`;
-    };
+    const deco = mDeco;
     $('mField').innerHTML = `
       <svg class="m-ground" viewBox="0 0 100 100" preserveAspectRatio="none">
-        <defs><radialGradient id="mWater" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#7fd0ee"/><stop offset=".7" stop-color="#4fb0d8"/><stop offset="1" stop-color="#3a96c4"/></radialGradient></defs>
+        <defs>${WATER_GRAD('mWater')}</defs>
         ${Lc.ground}</svg>
       ${Lc.deco.filter(d => !['tree', 'bush'].includes(d[0])).map(deco).join('')}
       <svg class="m-path" viewBox="0 0 100 100" preserveAspectRatio="none">${walk}</svg>
@@ -1971,11 +2069,9 @@
         <button class="wide-btn" data-mgo="${nn}" ${ok ? '' : 'disabled'}>${E.boss ? 'Сразиться с боссом!' : 'В бой!'}</button>
         ${ok ? '' : `<p class="g-note">Мало здоровья ❤️ ${Math.ceil(state.hp)} / ${maxHp()} — отдых ~${hpWaitMin()} мин или 🧪 зелье</p>`}`;
     }
-    $('mInfo').innerHTML = (mapMsg ? `<p class="g-note" style="color:#d4651a;font-weight:700">${mapMsg}</p>` : '') +
-      `<div class="m-head"><span class="m-ava">${E.e}</span><div style="display:grid;gap:4px">
+    $('mInfo').innerHTML = `<div class="m-head"><span class="m-ava">${E.e}</span><div style="display:grid;gap:4px">
         <b>${esc(E.name)}${E.boss ? ' <span class="b-tag">БОСС</span>' : ''}${replay ? ` <span class="b-tag" style="background:#e3f6d8;color:#2f9a3c">${E.f ? 'побеждена' : 'побеждён'}</span>` : ''}</b>
         <div class="b-stats">${statsLine(E)}</div></div></div>${body}`;
-    mapMsg = '';
   }
   function openMap() {
     if (busy || sheetOpen) return;
@@ -1985,28 +2081,28 @@
     mapOpen = true; mapSel = null;
     mapLoc = LOCS[state.mapLoc] && locOpen(state.mapLoc) ? state.mapLoc : 'pond';
     M.el.classList.add('open');
-    mapRender();
-    if (tgAtLeast('6.1')) { tg.BackButton.onClick(closeMap); tg.BackButton.show(); }
+    showWorld(false);
+    if (tgAtLeast('6.1')) { tg.BackButton.onClick(mapBackBtn); tg.BackButton.show(); }
   }
   function closeMap() {
     if (!mapOpen || bt) return;
     mapOpen = false;
     M.el.classList.remove('open');
-    if (tgAtLeast('6.1')) { tg.BackButton.offClick(closeMap); tg.BackButton.hide(); }
+    if (tgAtLeast('6.1')) { tg.BackButton.offClick(mapBackBtn); tg.BackButton.hide(); }
     setBusy(false);
     applyDecay(); render(); save(true);
     checkGrowth();
   }
   M.el.addEventListener('click', e => {
-    const lc = e.target.closest('[data-loc]');
-    if (lc) {
-      const id = lc.dataset.loc, i = LOC_ORDER.indexOf(id);
+    const rg = e.target.closest('[data-region]');
+    if (rg) {
+      const id = rg.dataset.region, i = LOC_ORDER.indexOf(id);
       if (!locOpen(id)) {
         const prev = LOCS[LOC_ORDER[i - 1]], boss = prev.enemies[prev.enemies.length - 1];
-        mapMsg = `🔒 ${LOCS[id].name} откроется, когда победишь босса: ${boss.e} ${boss.name} (${prev.name})`;
+        mapToast(`🔒 ${LOCS[id].name} откроется, когда победишь босса: ${boss.e} ${boss.name} (${prev.name})`);
         haptic.warn();
-      } else { mapLoc = state.mapLoc = id; mapSel = null; haptic.tap(); }
-      mapRender(); return;
+      } else enterLoc(id);
+      return;
     }
     const nd = e.target.closest('[data-m]');
     if (nd) { mapSel = +nd.dataset.m; haptic.tap(); mapRender(); return; }
@@ -2014,7 +2110,8 @@
     if (go) openBattle(mapLoc, +go.dataset.mgo);
   });
   $('mClose').addEventListener('click', closeMap);
-  if (DEBUG) window.__map = () => ({ loc: mapLoc, maps: state.maps, sel: mapSel });
+  $('mBack').addEventListener('click', mapBackBtn);
+  if (DEBUG) window.__map = () => ({ loc: mapLoc, view: mapView, maps: state.maps, sel: mapSel });
 
   const B = { el: $('battle'), panel: $('bPanel') };
   let bt = null;   // текущий бой
@@ -2188,13 +2285,13 @@
     $('bFrogAva').src = frogSpriteUrl();
     B.el.classList.add('open');
     bSetup(loc, n);
-    if (tgAtLeast('6.1')) { tg.BackButton.offClick(closeMap); tg.BackButton.onClick(closeBattle); }
+    if (tgAtLeast('6.1')) { tg.BackButton.offClick(mapBackBtn); tg.BackButton.onClick(closeBattle); }
   }
   function closeBattle() {   // назад на карту
     if (!bt) return;
     bt = null;
     B.el.classList.remove('open');
-    if (tgAtLeast('6.1')) { tg.BackButton.offClick(closeBattle); tg.BackButton.onClick(closeMap); }
+    if (tgAtLeast('6.1')) { tg.BackButton.offClick(closeBattle); tg.BackButton.onClick(mapBackBtn); }
     applyDecay(); fixHp(); save(true);
     mapSel = null; mapRender();
   }
