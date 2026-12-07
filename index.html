@@ -8,7 +8,7 @@
 <script>
   // Версия игры. При каждом обновлении менять и здесь, и в version.txt — тогда игра сама
   // заметит, что в Telegram открыта старая сохранённая копия, и перезагрузится на новую.
-  window.BUILD = '2026-12-06.3';
+  window.BUILD = '2026-12-07.1';
   (function () {
     try {
       fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -101,9 +101,6 @@
   .ripple { position: absolute; border: 2px solid rgba(255,255,255,.55); border-radius: 50%; animation: ripple 4s ease-out infinite; }
   @keyframes ripple { from { width: 10px; height: 4px; opacity: 1; } to { width: 110px; height: 30px; opacity: 0; margin-left: -50px; margin-top: -13px; } }
   .scene.under .ripple { display: none; }
-  .reed { position: absolute; bottom: 30%; font-size: 40px; transform-origin: bottom center; animation: sway 4s ease-in-out infinite; }
-  .scene.under .reed { bottom: 2%; opacity: .8; }
-  @keyframes sway { 50% { transform: rotate(6deg); } }
   .flash { position: absolute; inset: 0; background: radial-gradient(circle, #fff 0%, rgba(255,255,255,.6) 40%, rgba(255,255,255,0) 75%); opacity: 0; pointer-events: none; }
   .flash.go { animation: flash 1.1s ease-out; }
   @keyframes flash { 25% { opacity: 1; } 100% { opacity: 0; } }
@@ -327,8 +324,6 @@
   <section class="scene" id="scene">
     <div class="cloud c1"></div>
     <div class="cloud c2"></div>
-    <div class="reed" style="left:4%">🌾</div>
-    <div class="reed" style="right:5%; animation-delay:-2s">🌿</div>
     <div class="ripple" style="left:18%; top:62%"></div>
     <div class="ripple" style="left:78%; top:72%; animation-delay:-2s"></div>
     <svg id="frog" viewBox="0 0 200 190" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -1241,8 +1236,6 @@
       const bx = i * 7 + r() * 4, by = g.ground + 6 + r() * 20;
       x.beginPath(); x.moveTo(bx, by); x.lineTo(bx + r() * 6 - 3, by - 8 - r() * 10); x.stroke();
     }
-    x.font = `46px ${EMOJI_FONT}`; x.textAlign = 'center'; x.textBaseline = 'bottom';
-    x.fillText('🌾', 24, g.ground + 10); x.fillText('🌿', g.W - 26, g.ground + 10); x.fillText('🌾', g.W - 64, g.ground + 14);
     return c;
   }
   function gGeo(g) {
