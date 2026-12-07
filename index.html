@@ -8,7 +8,7 @@
 <script>
   // Версия игры. При каждом обновлении менять и здесь, и в version.txt — тогда игра сама
   // заметит, что в Telegram открыта старая сохранённая копия, и перезагрузится на новую.
-  window.BUILD = '2026-12-07.2';
+  window.BUILD = '2026-12-07.3';
   (function () {
     try {
       fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -289,12 +289,39 @@
   .b-act.atk { background: linear-gradient(#ff8a5c, #e0512b); }
   .b-act.def { background: linear-gradient(#5cc4ff, #2f7fe0); }
   .b-act.sp  { background: linear-gradient(#b07cff, #7b4dff); }
-  .b-ladder { display: flex; justify-content: center; gap: 5px; flex-wrap: wrap; font-size: 22px; }
-  .b-ladder span { width: 36px; height: 36px; border-radius: 10px; background: #eef6ea; display: grid; place-items: center; position: relative; }
-  .b-ladder span.done::after { content: "✓"; position: absolute; right: -3px; bottom: -4px; font-size: 11px; font-weight: 900; color: #fff; background: #2f9a3c;
-    border-radius: 50%; width: 15px; height: 15px; line-height: 15px; text-align: center; }
-  .b-ladder span.next { box-shadow: 0 0 0 2px #ff8a3d; }
-  .b-ladder span.locked { filter: grayscale(1); opacity: .45; }
+  /* ---------- Карта ---------- */
+  .map { position: fixed; inset: 0; z-index: 19; display: none; flex-direction: column; gap: 10px; max-width: 520px; margin: 0 auto;
+    padding: calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(#a9dcff 0%, #cdeeb0 16%, #9fd57a 45%, #78bf5a); color: #1d2b1a; }
+  .map.open { display: flex; }
+  .map .b-top b { color: #1d4a1a; }
+  .m-field { position: relative; flex: 1; min-height: 260px; }
+  .m-path { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .m-deco { position: absolute; font-size: 20px; transform: translate(-50%, -50%); pointer-events: none; opacity: .85; }
+  .m-node { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; border: 3px solid #fff; background: #fffbe8;
+    font-size: 28px; display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,.18); padding: 0; font-family: inherit; }
+  .m-node.done { background: #e3f6d8; }
+  .m-node.done::after { content: "✓"; position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; background: #2f9a3c;
+    color: #fff; font-size: 12px; font-weight: 900; line-height: 20px; }
+  .m-node.next { border-color: #ff8a3d; animation: mpulse 1.4s ease-in-out infinite; }
+  .m-node.locked { filter: grayscale(1); opacity: .6; }
+  .m-node.boss { width: 74px; height: 74px; margin: -37px 0 0 -37px; font-size: 40px; background: #ffe9c2; border-color: #d4651a; }
+  .m-node.boss.locked { opacity: .75; }
+  .m-node b { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 900; background: #e0412b; color: #fff;
+    padding: 2px 7px; border-radius: 99px; letter-spacing: .5px; }
+  .m-node.sel { box-shadow: 0 0 0 4px rgba(255,255,255,.9), 0 4px 14px rgba(0,0,0,.25); }
+  @keyframes mpulse { 50% { box-shadow: 0 0 0 7px rgba(255,138,61,.35), 0 4px 10px rgba(0,0,0,.18); } }
+  .m-frog { position: absolute; width: 58px; margin: -66px 0 0 6px; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0,0,0,.2)); }
+  .m-info { background: rgba(255,255,255,.96); border-radius: 20px; padding: 12px 14px; display: grid; gap: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+  .m-head { display: flex; gap: 10px; align-items: center; }
+  .m-ava { font-size: 40px; line-height: 1; }
+  .m-head b { font-size: 16px; }
+  .m-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+  .m-row > i { font-style: normal; color: #6b7b8c; font-weight: 700; }
+  .m-row span { background: #eef6ea; border-radius: 99px; padding: 4px 9px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+  .m-row span.has { opacity: .5; }
+  .m-info .g-note { font-size: 13px; color: #6b7b8c; text-align: center; }
+  .loot-new { background: #fff3d6; border-radius: 14px; padding: 8px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -330,7 +357,7 @@
     <div class="speech" id="speech">Ква!</div>
     <div class="scene-btns">
       <button class="hunt-btn" id="btnHunt"><span id="huntIco">🦟</span>Охота<span class="hunt-dot" id="huntDot"></span></button>
-      <button class="hunt-btn" id="btnBattle"><span id="battleIco">⚔️</span>Бой</button>
+      <button class="hunt-btn" id="btnBattle"><span id="battleIco">🗺️</span>Карта</button>
     </div>
   </section>
 
@@ -346,6 +373,12 @@
     <div class="sheet-body" id="sheetBody"></div>
     <div class="sheet-foot" id="sheetFoot"></div>
   </div>
+</div>
+
+<div class="map" id="map">
+  <div class="b-top"><b id="mTitle">🗺️ Луг</b><button class="g-x" id="mClose">✕</button></div>
+  <div class="m-field" id="mField"></div>
+  <div class="m-info" id="mInfo"></div>
 </div>
 
 <div class="battle" id="battle">
@@ -922,7 +955,7 @@
     $('age').innerHTML = `${days}<br>${plural(days, 'день', 'дня', 'дней')}`;
     $('btnHunt').classList.toggle('off', !!st.water);
     $('btnBattle').classList.toggle('off', !!st.water);
-    $('battleIco').textContent = st.water ? '🔒' : '⚔️';
+    $('battleIco').textContent = st.water ? '🔒' : '🗺️';
     $('huntIco').textContent = st.water ? '🔒' : '🦟';
     $('huntDot').style.display = !st.water && huntReady() ? '' : 'none';
   }
@@ -1534,6 +1567,13 @@
                     <rect x="-25" y="-6" width="50" height="6" fill="#e0a800"/><circle cx="0" cy="-15" r="3.6" fill="#e0412b"/>
                     <circle cx="-14" cy="-3" r="2.4" fill="#3a8dff"/><circle cx="14" cy="-3" r="2.4" fill="#2f9a3c"/>
                     <circle cx="-27" cy="-26" r="2.6" fill="#ffe680"/><circle cx="0" cy="-32" r="2.6" fill="#ffe680"/><circle cx="27" cy="-26" r="2.6" fill="#ffe680"/>` },
+    // только добыча с карты
+    feather: { ico: '🪶', name: 'Перо ястреба',   loot: '🦅 Ястреб', bonus: { dmg: 2, spd: 2 },
+              svg: `<g transform="rotate(16)"><path d="M0 -2 Q-15 -38 3 -76 Q17 -38 0 -2 Z" fill="#f6f1e7" stroke="#8b6b45" stroke-width="1.3"/>
+                    <path d="M-8 -26 L1 -22 M-10 -40 L1 -36 M-8 -54 L2 -50 M4 -30 L10 -34 M5 -46 L12 -50" stroke="#7a5532" stroke-width="2.4" stroke-linecap="round"/>
+                    <path d="M0 -2 L2 -74" stroke="#8b6b45" stroke-width="1.6"/></g>
+                    <path d="M-28 -1 Q0 -11 28 -1 L28 5 Q0 -5 -28 5 Z" fill="#9a6a35"/>
+                    <circle cx="4" cy="-3" r="3.4" fill="#e0412b"/>` },
     // только за звёзды Telegram
     halo:   { ico: '😇', name: 'Нимб',              stars: true, bonus: { hp: 15, arm: 2 },
               svg: `<ellipse cx="0" cy="-24" rx="27" ry="7.5" fill="none" stroke="#fff3a6" stroke-width="11" opacity=".45"/>
@@ -1556,6 +1596,8 @@
     dagger:  { ico: '🗡️', name: 'Кинжал',       price: 100, bonus: { dmg: 6 } },
     trident: { ico: '🔱', name: 'Трезубец',     price: 180, bonus: { dmg: 9, spd: 1 } },
     zap:     { ico: '⚡', name: 'Электроязык',  price: 300, bonus: { dmg: 12, spd: 2 } },
+    stinger: { ico: '🐝', name: 'Жало шмеля',   loot: '🐝 Шмель', bonus: { dmg: 7, spd: 1 } },    // только добыча с карты
+    fang:    { ico: '🦷', name: 'Зуб ужа',      loot: '🐍 Уж',    bonus: { dmg: 10, spd: 1 } },   // только добыча с карты
     fire:    { ico: '🔥', name: 'Огненный язык', stars: true, bonus: { dmg: 15, spd: 2 } },   // только за звёзды
   };
   // Витрина за звёзды Telegram. Цены и содержимое проверяет сервер (frog-leaderboard, STAR_ITEMS).
@@ -1620,6 +1662,8 @@
       sub = bonusText(it.bonus);
       btn = owns(id)
         ? `<button class="wide-btn ${on ? 'alt' : ''}" data-shop="wear" data-slot="${slot}" data-id="${id}">${on ? 'Снять' : 'Надеть'}</button>`
+        : it.loot
+          ? `<button class="wide-btn alt" disabled style="font-size:13px">Добыча: ${it.loot}</button>`
         : it.stars
           ? `<button class="wide-btn star" data-shop="tab" data-id="stars">⭐ за звёзды</button>`
           : `<button class="wide-btn" data-shop="buy" data-kind="${kind}" data-id="${id}" ${state.coins >= it.price ? '' : 'disabled'}><span class="coin"></span> ${it.price}</button>`;
@@ -1758,26 +1802,113 @@
     if (act === 'use' && id === 'grow') checkGrowth();
   });
 
-  // ================= Бои: лестница врагов =================
+  // ================= Карта: луг, животные и босс =================
   // Пошаговый бой. Кто быстрее — бьёт первым. Урон = урон ×(0,85…1,15) − броня (минимум 1).
   // Уворот: 5% + 3% за каждую единицу скорости, на которую защитник быстрее (до 35%). Крит ×1,5: 10% + 2% за разницу скорости.
-  const ENEMIES = [
-    { e: '🐜', name: 'Муравей-солдат', hp: 22,  dmg: 4,  spd: 6,  arm: 0 },
-    { e: '🕷️', name: 'Паук-крестовик', hp: 30,  dmg: 6,  spd: 7,  arm: 1 },
-    { e: '🦂', name: 'Скорпион',       hp: 45,  dmg: 8,  spd: 6,  arm: 4 },
-    { e: '🦎', name: 'Ящерица',        hp: 60,  dmg: 10, spd: 10, arm: 2 },
-    { e: '🐀', name: 'Крыса',          hp: 75,  dmg: 12, spd: 9,  arm: 3 },
-    { e: '🐍', name: 'Уж',             hp: 95,  dmg: 14, spd: 8,  arm: 4 },
-    { e: '🦅', name: 'Ястреб',         hp: 130, dmg: 17, spd: 12, arm: 5, boss: true },
+  // loot: [предмет, шанс] — каждый выпадает отдельно. Снаряжение, которое уже есть, превращается в монетки.
+  const ENEMIES = [   // луг, по порядку на тропинке
+    { e: '🐜', name: 'Муравей-солдат', hp: 22,  dmg: 4,  spd: 6,  arm: 0, loot: [['grub', .35], ['soap', .15]] },
+    { e: '🕷️', name: 'Паук-крестовик', hp: 30,  dmg: 6,  spd: 7,  arm: 1, loot: [['soap', .25], ['potion', .2]] },
+    { e: '🐝', name: 'Шмель',          hp: 42,  dmg: 9,  spd: 9,  arm: 2, loot: [['potion', .25], ['stinger', .12]] },
+    { e: '🦎', name: 'Ящерица',        hp: 60,  dmg: 10, spd: 10, arm: 2, loot: [['grub', .3], ['potion', .3]] },
+    { e: '🐁', name: 'Полёвка',        hp: 75,  dmg: 12, spd: 9,  arm: 3, loot: [['grub', .4], ['grow', .1]] },
+    { e: '🐍', name: 'Уж',             hp: 95,  dmg: 14, spd: 8,  arm: 4, loot: [['potion', .35], ['grow', .15], ['fang', .1]] },
+    { e: '🦅', name: 'Ястреб',         hp: 130, dmg: 17, spd: 12, arm: 5, boss: true, loot: [['feather', 1], ['potion', 1], ['grow', .5]] },
   ];
-  function enemyFor(n) {   // после ястреба — новый круг, враги сильнее
-    const E = ENEMIES[n % ENEMIES.length], round = Math.floor(n / ENEMIES.length), k = 1 + round * .5;
+  const MAP_POS = [[24, 89], [66, 81], [83, 64], [45, 55], [17, 40], [57, 28], [50, 9]];   // точки тропинки, % поля
+  const MAP_DECO = [['🌼', 8, 70], ['🌸', 90, 86], ['🌼', 74, 46], ['🌷', 30, 25], ['🍄', 88, 30], ['🌸', 10, 14], ['🌼', 38, 72], ['🌷', 72, 12]];
+  const L = ENEMIES.length;
+  const DUP_COINS = 25;   // за снаряжение, которое уже есть
+  function enemyFor(n) {   // после босса — новый круг, животные сильнее
+    const E = ENEMIES[n % L], round = Math.floor(n / L), k = 1 + round * .5;
     return Object.assign({}, E, { round, hp: Math.round(E.hp * k), dmg: Math.round(E.dmg * k), spd: Math.round(E.spd * (1 + round * .15)), arm: Math.round(E.arm * k) });
   }
-  function enemyReward(n) {
-    const k = 1 + Math.floor(n / ENEMIES.length) * .5, i = n % ENEMIES.length;
+  function enemyReward(n, replay) {   // повторный бой с уже побеждённым — половина награды
+    const k = (1 + Math.floor(n / L) * .5) * (replay ? .5 : 1), i = n % L;
     return { coins: Math.round((5 + i * 3) * k), xp: Math.round((10 + i * 6) * k) };
   }
+  const gIco = (id, g) => HATS[id] ? `<svg viewBox="-42 -80 84 88" width="22" height="22" style="vertical-align:-5px">${HATS[id].svg}</svg>` : g.ico;   // шляпы — рисунком
+  const lootInfo = id => ITEMS[id] ? { kind: 'item', g: ITEMS[id] } : HATS[id] ? { kind: 'hat', g: HATS[id] } : { kind: 'weapon', g: WEAPONS[id] };
+  function rollLoot(E) {
+    const out = [];
+    for (const [id, ch] of E.loot) {
+      if (Math.random() >= ch) continue;
+      const { kind, g } = lootInfo(id);
+      if (kind === 'item') { state.items[id] = (state.items[id] || 0) + 1; out.push({ id, kind, g }); }
+      else if (owns(id)) { state.coins += DUP_COINS; out.push({ id, kind: 'dup', g }); }
+      else { state.owned.push(id); out.push({ id, kind, g, isNew: true }); }
+    }
+    return out;
+  }
+  const lootChips = E => E.loot.map(([id, ch]) => {
+    const { kind, g } = lootInfo(id), has = kind !== 'item' && owns(id);
+    return `<span class="${has ? 'has' : ''}" title="${esc(g.name)}">${gIco(id, g)} ${Math.round(ch * 100)}%${has ? ' ✓' : ''}</span>`;
+  }).join('');
+
+  const M = { el: $('map') };
+  let mapSel = null, mapOpen = false;
+  function mapRender() {
+    const n = state.arena || 0, round = Math.floor(n / L), cur = n % L;
+    if (mapSel == null) mapSel = cur;
+    $('mTitle').textContent = '🗺️ Луг' + (round ? ` · сложность ${round + 1}` : '');
+    const pt = i => MAP_POS[i].join(',');
+    const all = MAP_POS.map((_, i) => pt(i)).join(' '), done = MAP_POS.slice(0, cur + 1).map((_, i) => pt(i)).join(' ');
+    const [fx, fy] = MAP_POS[cur];
+    $('mField').innerHTML = `
+      <svg class="m-path" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <polyline points="${all}" fill="none" stroke="#e9d9a8" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        <polyline points="${all}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity=".7"/>
+        ${cur ? `<polyline points="${done}" fill="none" stroke="#c9b57a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : ''}
+      </svg>
+      ${MAP_DECO.map(([e, x, y]) => `<div class="m-deco" style="left:${x}%;top:${y}%">${e}</div>`).join('')}
+      ${ENEMIES.map((E, i) => `<button class="m-node ${i < cur ? 'done' : i === cur ? 'next' : 'locked'} ${E.boss ? 'boss' : ''} ${i === mapSel ? 'sel' : ''}"
+          data-m="${i}" style="left:${MAP_POS[i][0]}%;top:${MAP_POS[i][1]}%">${E.e}${E.boss ? '<b>БОСС</b>' : ''}</button>`).join('')}
+      <img class="m-frog" src="${frogSpriteUrl()}" alt="" style="left:${fx}%;top:${fy}%">`;
+    const i = mapSel, nn = round * L + i, E = enemyFor(nn), replay = i < cur, R = enemyReward(nn, replay);
+    let body;
+    if (i > cur) {
+      const P = ENEMIES[cur];
+      body = `<div class="m-row"><i>Добыча:</i>${lootChips(E)}</div><p class="g-note">🔒 Сначала победи: ${P.e} ${esc(P.name)}</p>`;
+    } else {
+      applyDecay();
+      const ok = canFight();
+      body = `<div class="m-row"><i>Награда:</i><span><span class="coin"></span>+${R.coins}</span><span>🌱 +${R.xp}</span>${replay ? '<i>повторный бой — половина</i>' : ''}</div>
+        <div class="m-row"><i>Добыча:</i>${lootChips(E)}</div>
+        <button class="wide-btn" data-mgo="${nn}" ${ok ? '' : 'disabled'}>${E.boss ? 'Сразиться с боссом!' : 'В бой!'}</button>
+        ${ok ? '' : `<p class="g-note">Мало здоровья ❤️ ${Math.ceil(state.hp)} / ${maxHp()} — отдых ~${hpWaitMin()} мин или 🧪 зелье</p>`}`;
+    }
+    $('mInfo').innerHTML = `<div class="m-head"><span class="m-ava">${E.e}</span><div style="display:grid;gap:4px">
+        <b>${esc(E.name)}${E.boss ? ' <span class="b-tag">БОСС</span>' : ''}${replay ? ' <span class="b-tag" style="background:#e3f6d8;color:#2f9a3c">побеждён</span>' : ''}</b>
+        <div class="b-stats">${statsLine(E)}</div></div></div>${body}`;
+  }
+  function openMap() {
+    if (busy || sheetOpen) return;
+    haptic.tap();
+    if (stage().water) { say('Путешествовать смогу жабёнком 🐸', 2200); haptic.warn(); return; }
+    setBusy(true);
+    mapOpen = true; mapSel = null;
+    M.el.classList.add('open');
+    mapRender();
+    if (tgAtLeast('6.1')) { tg.BackButton.onClick(closeMap); tg.BackButton.show(); }
+  }
+  function closeMap() {
+    if (!mapOpen || bt) return;
+    mapOpen = false;
+    M.el.classList.remove('open');
+    if (tgAtLeast('6.1')) { tg.BackButton.offClick(closeMap); tg.BackButton.hide(); }
+    setBusy(false);
+    applyDecay(); render(); save(true);
+    checkGrowth();
+  }
+  M.el.addEventListener('click', e => {
+    const nd = e.target.closest('[data-m]');
+    if (nd) { mapSel = +nd.dataset.m; haptic.tap(); mapRender(); return; }
+    const go = e.target.closest('[data-mgo]');
+    if (go) openBattle(+go.dataset.mgo);
+  });
+  $('mClose').addEventListener('click', closeMap);
+  if (DEBUG) window.__map = () => ({ arena: state.arena || 0, sel: mapSel });
+
   const B = { el: $('battle'), panel: $('bPanel') };
   let bt = null;   // текущий бой
   const statsLine = s => `<span>❤️ ${s.hp}</span><span>⚔️ ${s.dmg}</span><span>💨 ${s.spd}</span><span>🛡️ ${s.arm}</span>`;
@@ -1802,7 +1933,7 @@
   }
   function bRender() {
     const E = bt.E, S = bt.S;
-    $('bTitle').textContent = `⚔️ Враг ${bt.n % ENEMIES.length + 1} из ${ENEMIES.length}${E.round ? ` · круг ${E.round + 1}` : ''}`;
+    $('bTitle').textContent = `⚔️ Луг · ${bt.n % L + 1} из ${L}${E.round ? ` · сложность ${E.round + 1}` : ''}`;
     $('bEnemyAva').textContent = E.e;
     $('bEnemyName').innerHTML = esc(E.name) + (E.boss ? ' <span class="b-tag">БОСС</span>' : '') + (bt.poison ? ' <span class="b-tag">☠️ яд</span>' : '');
     $('bEnemyHp').style.width = Math.max(0, bt.ehp / E.hp * 100) + '%';
@@ -1817,20 +1948,6 @@
     $('bSpCd').textContent = bt.cd ? `через ${bt.cd} ${plural(bt.cd, 'ход', 'хода', 'ходов')}` : 'спецприём';
     B.el.querySelectorAll('.b-act').forEach(b => b.disabled = bt.lock || bt.over || bt.phase !== 'fight');
     $('bSpecial').disabled = $('bSpecial').disabled || bt.cd > 0;
-  }
-  function bIntro() {
-    const n = bt.n, round = Math.floor(n / ENEMIES.length), R = enemyReward(n), sp = SPECIALS[specialId()];
-    const ladder = ENEMIES.map((E, i) => {
-      const idx = round * ENEMIES.length + i;
-      return `<span class="${idx < n ? 'done' : idx === n ? 'next' : 'locked'}" title="${esc(E.name)}">${E.e}</span>`;
-    }).join('');
-    B.panel.innerHTML = `
-      <h2>${bt.E.e} ${esc(bt.E.name)}</h2>
-      <div class="b-ladder">${ladder}</div>
-      <p class="g-note">Побеждай врагов по очереди. Кто быстрее — бьёт первым. ✨ ${sp.name}: ${sp.text.toLowerCase()} (раз в 3 хода).</p>
-      <div class="g-chips"><span>Награда:</span><span><span class="coin"></span>+${R.coins}</span><span>🌱 +${R.xp} опыта</span></div>
-      <div class="g-btns"><button class="wide-btn alt" data-bp="home">Назад</button><button class="wide-btn" data-bp="fight">В бой!</button></div>`;
-    B.panel.hidden = false;
   }
   function bApplyToEnemy(r) {
     if (r.miss) { bPop('e', 'мимо', 'miss'); return 'промах'; }
@@ -1904,64 +2021,70 @@
     applyDecay();
     let html;
     if (win) {
-      const R = enemyReward(bt.n);
+      const replay = bt.n < (state.arena || 0), R = enemyReward(bt.n, replay);
       state.coins += R.coins; addXp(R.xp); state.joy = clamp(state.joy + 10);
-      state.arena = bt.n + 1;
+      const loot = rollLoot(bt.E);
+      const cleared = bt.E.boss && !replay;
+      state.arena = Math.max(state.arena || 0, bt.n + 1);
       haptic.ok();
       const next = enemyFor(state.arena);
+      const chips = loot.map(x => x.kind === 'dup'
+        ? `<span>${gIco(x.id, x.g)} → <span class="coin"></span>+${DUP_COINS}</span>` : `<span>${gIco(x.id, x.g)} ${esc(x.g.name)}</span>`).join('');
+      const fresh = loot.filter(x => x.isNew);
       html = `<h2>🏆 Победа!</h2><p>${bt.E.e} ${esc(bt.E.name)} — повержен!</p>
         <div class="g-chips"><span><span class="coin"></span>+${R.coins}</span><span>🌱 +${R.xp} опыта</span><span>💚 +10</span></div>
-        <p class="g-note">Следующий враг: ${next.e} ${esc(next.name)}${next.round > bt.E.round ? ' — новый круг, враги сильнее!' : ''}</p>
-        <div class="g-btns"><button class="wide-btn alt" data-bp="home">Домой</button><button class="wide-btn" data-bp="next" ${canFight() ? '' : 'disabled'}>Дальше</button></div>
+        ${loot.length ? `<p style="font-weight:800">🎁 Добыча</p><div class="g-chips">${chips}</div>` : '<p class="g-note">Добычи в этот раз нет</p>'}
+        ${fresh.map(x => `<div class="loot-new">Новое снаряжение: <b>${gIco(x.id, x.g)} ${esc(x.g.name)}</b> (${bonusText(x.g.bonus)})<br>
+          <button class="wide-btn" style="height:40px;margin-top:6px" data-bp="wear" data-slot="${x.kind}" data-id="${x.id}">Надеть</button></div>`).join('')}
+        ${cleared ? '<p class="g-note">🎉 Луг пройден! Животные стали сильнее — и награды больше.</p>' : `<p class="g-note">Дальше по тропинке: ${next.e} ${esc(next.name)}</p>`}
+        <div class="g-btns"><button class="wide-btn alt" data-bp="map">На карту</button><button class="wide-btn" data-bp="next" ${canFight() ? '' : 'disabled'}>Дальше</button></div>
         ${canFight() ? '' : `<p class="g-note">Мало здоровья — отдых ~${hpWaitMin()} мин</p>`}`;
     } else {
       state.hp = 0; state.joy = clamp(state.joy - 15);
       haptic.warn();
       html = `<h2>😵 Поражение</h2><p>${bt.E.e} ${esc(bt.E.name)} оказался сильнее.</p>
-        <p class="g-note">Жабе нужно отдохнуть ~${hpWaitMin()} мин. Подрасти, прокачай уровень — и попробуй снова. Защита и спецприём помогают!</p>
-        <button class="wide-btn" data-bp="home">Домой</button>`;
+        <p class="g-note">Жабе нужно отдохнуть ~${hpWaitMin()} мин. Подрасти, прокачай уровень, надень снаряжение из добычи — и попробуй снова. Защита и спецприём помогают!</p>
+        <button class="wide-btn" data-bp="map">На карту</button>`;
     }
     save(true); bRender();
     B.panel.innerHTML = html; B.panel.hidden = false;
   }
-  function bSetup() {
-    const n = state.arena || 0;
-    bt = { n, E: enemyFor(n), S: stats(), log: [], phase: 'intro', lock: false, over: false, cd: 0, armT: 0, poison: 0, defend: false, turn: 0 };
+  function bSetup(n) {
+    bt = { n, E: enemyFor(n), S: stats(), log: [], phase: 'fight', lock: false, over: false, cd: 0, armT: 0, poison: 0, defend: false, turn: 0 };
     bt.ehp = bt.E.hp;
-    $('bLog').innerHTML = '';
-    bRender(); bIntro();
+    $('bLog').innerHTML = ''; B.panel.hidden = true;
+    bLog(`${bt.E.e} ${esc(bt.E.name)} нападает! ${bt.S.spd >= bt.E.spd ? 'Ты быстрее — бьёшь первой.' : 'Враг быстрее — он бьёт первым.'}`);
+    bRender();
   }
-  function openBattle() {
-    if (busy || sheetOpen) return;
-    haptic.tap();
-    if (stage().water) { say('Драться смогу жабёнком 🐸', 2200); haptic.warn(); return; }
+  function openBattle(n) {
+    if (bt || !mapOpen) return;
     applyDecay();
-    if (!canFight()) { say(`Мало здоровья ❤️ Отдых ~${hpWaitMin()} мин`, 2400); haptic.warn(); return; }
-    setBusy(true);
+    if (!canFight() || n > (state.arena || 0)) { haptic.warn(); mapRender(); return; }
+    haptic.tap();
     $('bFrogAva').src = frogSpriteUrl();
     B.el.classList.add('open');
-    bSetup();
-    if (tgAtLeast('6.1')) { tg.BackButton.onClick(closeBattle); tg.BackButton.show(); }
+    bSetup(n);
+    if (tgAtLeast('6.1')) { tg.BackButton.offClick(closeMap); tg.BackButton.onClick(closeBattle); }
   }
-  function closeBattle() {
+  function closeBattle() {   // назад на карту
     if (!bt) return;
     bt = null;
     B.el.classList.remove('open');
-    if (tgAtLeast('6.1')) { tg.BackButton.offClick(closeBattle); tg.BackButton.hide(); }
-    setBusy(false);
-    applyDecay(); render(); save(true);
-    checkGrowth();
+    if (tgAtLeast('6.1')) { tg.BackButton.offClick(closeBattle); tg.BackButton.onClick(closeMap); }
+    applyDecay(); fixHp(); save(true);
+    mapSel = null; mapRender();
   }
   B.el.addEventListener('click', e => {
     const a = e.target.closest('[data-b]'); if (a) return bAct(a.dataset.b);
     const p = e.target.closest('[data-bp]'); if (!p || !bt) return;
-    if (p.dataset.bp === 'home') closeBattle();
-    if (p.dataset.bp === 'fight') {
-      bt.phase = 'fight'; B.panel.hidden = true; haptic.tap();
-      bLog(`${bt.E.e} ${esc(bt.E.name)} нападает! ${bt.S.spd >= bt.E.spd ? 'Ты быстрее — бьёшь первой.' : 'Враг быстрее — он бьёт первым.'}`);
-      bRender();
+    if (p.dataset.bp === 'map') closeBattle();
+    if (p.dataset.bp === 'wear') {
+      const slot = p.dataset.slot, id = p.dataset.id;
+      state[slot] = id; fixHp(); buildCreature(); save(true); haptic.ok();
+      bt.S = stats(); $('bFrogAva').src = frogSpriteUrl(); bRender();
+      p.textContent = 'Надето ✓'; p.disabled = true;
     }
-    if (p.dataset.bp === 'next' && canFight()) bSetup();
+    if (p.dataset.bp === 'next' && canFight()) { haptic.tap(); $('bFrogAva').src = frogSpriteUrl(); bSetup(state.arena || 0); }
   });
   $('bClose').addEventListener('click', closeBattle);
   if (DEBUG) window.__battle = () => bt;
@@ -2008,7 +2131,7 @@
       `<div class="stat-grid">${['hp', 'dmg', 'spd', 'arm'].map(box).join('')}</div>
        <div class="lb-me">✨ <b style="font-size:15px">${sp.name}</b> — спецприём в бою: ${sp.text.toLowerCase()}.</div>
        <div class="lb-me">Характеристики растут с каждой стадией и уровнем${state.species ? '' : ', а вид даст свои бонусы'}.<br>
-         ${HATS[state.hat] || WEAPONS[state.weapon] ? `Снаряжение: ${[HATS[state.hat], WEAPONS[state.weapon]].filter(Boolean).map(g => `${g.ico} ${g.name} (${bonusText(g.bonus)})`).join(', ')}<br>` : ''}
+         ${HATS[state.hat] || WEAPONS[state.weapon] ? `Снаряжение: ${[[state.hat, HATS[state.hat]], [state.weapon, WEAPONS[state.weapon]]].filter(x => x[1]).map(([id, g]) => `${gIco(id, g)} ${g.name} (${bonusText(g.bonus)})`).join(', ')}<br>` : ''}
          ⚔️ Побеждено врагов: <b style="font-size:15px">${arena}</b> · 🦟 Рекорд охоты: <b style="font-size:15px">${state.bestHunt || 0}</b></div>`);
   }
 
@@ -2092,7 +2215,7 @@
   $('btnHunt').addEventListener('click', openHunt);
   $('statsCard').addEventListener('click', openStats);
   $('btnShop').addEventListener('click', openShop);
-  $('btnBattle').addEventListener('click', openBattle);
+  $('btnBattle').addEventListener('click', openMap);
 
   // ================= Цикл =================
   applyDecay();
