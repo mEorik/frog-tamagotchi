@@ -8,7 +8,7 @@
 <script>
   // Версия игры. При каждом обновлении менять и здесь, и в version.txt — тогда игра сама
   // заметит, что в Telegram открыта старая сохранённая копия, и перезагрузится на новую.
-  window.BUILD = '2026-12-07.3';
+  window.BUILD = '2026-12-08.1';
   (function () {
     try {
       fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -468,18 +468,23 @@
   const LEVEL_XP = 300;    // опыт на уровень у взрослой жабы
 
   const SPECIES = {
+    // passive — свойство вида в бою (см. «Бои»: frogAtt, bEnemyMove, bApplyToEnemy)
     aga:      { name: 'Жаба-ага', latin: 'Rhinella marina', trait: 'Большая 🏋️',
                 bonus: 'Медленнее голодает и пачкается', mods: { hunger: .7, clean: .8 },
-                stats: { hp: 1.3, dmg: 1, spd: .75, arm: 1.3 }, special: 'puff' },
+                stats: { hp: 1.4, dmg: .85, spd: .75, arm: 1.25 }, special: 'puff',
+                passive: { name: 'Толстая шкура', text: 'Удары врагов слабее на 12%' } },
     kvaksha:  { name: 'Красноглазая квакша', latin: 'Agalychnis callidryas', trait: 'Ловкая 🤸',
                 bonus: 'Ловит мух вдвое быстрее, дольше радуется', mods: { fly: .5, joy: .5, pet: 1.5 },
-                stats: { hp: .9, dmg: 1.05, spd: 1.5, arm: .8 }, special: 'double' },
-    drevolaz: { name: 'Красильный древолаз', latin: 'Dendrobates tinctorius', trait: 'Яркая 🌈',
+                stats: { hp: .8, dmg: 1.1, spd: 1.5, arm: .8 }, special: 'double',
+                passive: { name: 'Увёртливая', text: 'Уворот +15%, криты на 10% чаще и бьют ×2 вместо ×1,5' } },
+    drevolaz: { name: 'Красильный древолаз', latin: 'Dendrobates tinctorius', trait: 'Ядовитая ☠️',
                 bonus: 'Вдвое дольше остаётся чистой', mods: { clean: .5 },
-                stats: { hp: .9, dmg: 1.35, spd: 1.1, arm: 1 }, special: 'poison' },
-    rogatka:  { name: 'Аргентинская рогатка', latin: 'Ceratophrys ornata', trait: 'Сильная 💪',
+                stats: { hp: .95, dmg: 1.1, spd: 1.1, arm: 1 }, special: 'poison',
+                passive: { name: 'Ядовитая кожа', text: 'Каждый удар добавляет врагу слой яда (до 5). Яд бьёт каждый ход сквозь броню. Кто её кусает — может отравиться' } },
+    rogatka:  { name: 'Аргентинская рогатка', latin: 'Ceratophrys ornata', trait: 'Хищная 🦖',
                 bonus: 'Одна муха насыщает почти вдвое сильнее', mods: { feed: 1.8 },
-                stats: { hp: 1.15, dmg: 1.45, spd: .75, arm: 1.1 }, special: 'chomp' },
+                stats: { hp: 1, dmg: 1.5, spd: .8, arm: .8 }, special: 'chomp',
+                passive: { name: 'Ярость', text: 'Чем меньше здоровья, тем сильнее удар — до +50%' } },
   };
 
   // Фото с Wikimedia Commons (свободные лицензии), факты — для энциклопедии
@@ -1913,13 +1918,21 @@
   let bt = null;   // текущий бой
   const statsLine = s => `<span>❤️ ${s.hp}</span><span>⚔️ ${s.dmg}</span><span>💨 ${s.spd}</span><span>🛡️ ${s.arm}</span>`;
 
-  function hitCalc(att, def, mult = 1, pierce = false) {
-    const dodge = .05 + Math.min(.3, Math.max(0, (def.spd - att.spd) * .03));
+  function hitCalc(att, def, mult = 1, pierce = false) {   // dodgeAdd, critAdd, critMul — свойства видов
+    const dodge = .05 + (def.dodgeAdd || 0) + Math.min(.3, Math.max(0, (def.spd - att.spd) * .03));
     if (Math.random() < dodge) return { miss: true };
-    const crit = Math.random() < .1 + Math.max(0, (att.spd - def.spd) * .02);
-    const d = att.dmg * (.85 + Math.random() * .3) * mult * (crit ? 1.5 : 1) - (pierce ? 0 : def.arm);
+    const crit = Math.random() < .1 + (att.critAdd || 0) + Math.max(0, (att.spd - def.spd) * .02);
+    const d = att.dmg * (.85 + Math.random() * .3) * mult * (crit ? att.critMul || 1.5 : 1) - (pierce ? 0 : def.arm);
     return { dmg: Math.max(1, Math.round(d)), crit };
   }
+  const POISON_MAX = 5;
+  const rageK = () => state.species === 'rogatka' ? .5 * Math.max(0, 1 - state.hp / bt.S.hp) : 0;   // ярость: до +50% урона
+  function frogAtt() {   // жаба как атакующий — со свойствами вида
+    const S = bt.S, kv = state.species === 'kvaksha';
+    return { dmg: S.dmg * (1 + rageK()), spd: S.spd, critAdd: kv ? .1 : 0, critMul: kv ? 2 : 1.5 };
+  }
+  function addPoison(n) { bt.poison = Math.min(POISON_MAX, bt.poison + n); }
+  const poisonTick = () => bt.poison * Math.max(1, Math.round(bt.S.dmg * .2));
   function bLog(text) {
     bt.log.push(text); if (bt.log.length > 3) bt.log.shift();
     $('bLog').innerHTML = bt.log.map(t => `<div>${t}</div>`).join('');
@@ -1935,11 +1948,11 @@
     const E = bt.E, S = bt.S;
     $('bTitle').textContent = `⚔️ Луг · ${bt.n % L + 1} из ${L}${E.round ? ` · сложность ${E.round + 1}` : ''}`;
     $('bEnemyAva').textContent = E.e;
-    $('bEnemyName').innerHTML = esc(E.name) + (E.boss ? ' <span class="b-tag">БОСС</span>' : '') + (bt.poison ? ' <span class="b-tag">☠️ яд</span>' : '');
+    $('bEnemyName').innerHTML = esc(E.name) + (E.boss ? ' <span class="b-tag">БОСС</span>' : '') + (bt.poison ? ` <span class="b-tag">☠️ яд ×${bt.poison}</span>` : '');
     $('bEnemyHp').style.width = Math.max(0, bt.ehp / E.hp * 100) + '%';
     $('bEnemyHpTxt').textContent = `${Math.max(0, bt.ehp)} / ${E.hp}`;
     $('bEnemyStats').innerHTML = statsLine(E);
-    $('bFrogName').innerHTML = esc(state.name) + (WEAPONS[state.weapon] ? ' ' + WEAPONS[state.weapon].ico : '') + (bt.armT ? ' <span class="b-tag">🛡️×2</span>' : '');
+    $('bFrogName').innerHTML = esc(state.name) + (WEAPONS[state.weapon] ? ' ' + WEAPONS[state.weapon].ico : '') + (bt.armT ? ' <span class="b-tag">🛡️×2</span>' : '') + (rageK() >= .1 ? ` <span class="b-tag" style="background:#ffe3d6;color:#d4381a">🔥 ярость +${Math.round(rageK() * 100)}%</span>` : '');
     $('bFrogHp').style.width = Math.max(0, state.hp / S.hp * 100) + '%';
     $('bFrogHpTxt').textContent = `${Math.ceil(Math.max(0, state.hp))} / ${S.hp}`;
     $('bFrogStats').innerHTML = statsLine(S);
@@ -1952,6 +1965,7 @@
   function bApplyToEnemy(r) {
     if (r.miss) { bPop('e', 'мимо', 'miss'); return 'промах'; }
     bt.ehp -= r.dmg; bPop('e', '−' + r.dmg + (r.crit ? '!' : ''));
+    if (state.species === 'drevolaz') addPoison(1);   // ядовитая кожа
     return `−${r.dmg}${r.crit ? ' (крит!)' : ''}`;
   }
   function bHeal(frac) {
@@ -1962,32 +1976,35 @@
   async function bFrogMove(kind) {
     const S = bt.S, E = bt.E;
     if (kind === 'defend') { bt.defend = true; const h = bHeal(.08); bLog(`🛡️ Жаба в защите, +${h} ❤️`); return; }
-    if (kind === 'attack') { bLog(`⚔️ Удар языком: ${bApplyToEnemy(hitCalc(S, E))}`); haptic.tap(); return; }
+    if (kind === 'attack') { bLog(`⚔️ Удар языком: ${bApplyToEnemy(hitCalc(frogAtt(), E))}`); haptic.tap(); return; }
     const id = specialId(), name = SPECIALS[id].name;
     bt.cd = 4;   // 3 хода ожидания
-    if (id === 'dash')   bLog(`✨ ${name}: ${bApplyToEnemy(hitCalc(S, E, 1.7))}`);
-    if (id === 'chomp')  bLog(`✨ ${name}: ${bApplyToEnemy(hitCalc(S, E, 2.3, true))}`);
+    if (id === 'dash')   bLog(`✨ ${name}: ${bApplyToEnemy(hitCalc(frogAtt(), E, 1.7))}`);
+    if (id === 'chomp')  bLog(`✨ ${name}: ${bApplyToEnemy(hitCalc(frogAtt(), E, 2.3, true))}`);
     if (id === 'puff')   { bt.armT = 3; const h = bHeal(.15); bLog(`✨ ${name}: броня ×2, +${h} ❤️`); }
-    if (id === 'poison') { const t = bApplyToEnemy(hitCalc(S, E)); bt.poison = 3; bLog(`✨ ${name}: ${t}, враг отравлен ☠️`); }
+    if (id === 'poison') { const t = bApplyToEnemy(hitCalc(frogAtt(), E)); addPoison(3); bLog(`✨ ${name}: ${t}, яд ×${bt.poison} ☠️`); }
     if (id === 'double') {
-      const a = bApplyToEnemy(hitCalc(S, E));
-      if (bt.ehp > 0) { await sleep(350); bLog(`✨ ${name}: ${a} и ${bApplyToEnemy(hitCalc(S, E))}`); } else bLog(`✨ ${name}: ${a}`);
+      const a = bApplyToEnemy(hitCalc(frogAtt(), E));
+      if (bt.ehp > 0) { await sleep(350); bLog(`✨ ${name}: ${a} и ${bApplyToEnemy(hitCalc(frogAtt(), E))}`); } else bLog(`✨ ${name}: ${a}`);
     }
     haptic.ok();
   }
   function bEnemyMove() {
     const E = bt.E, S = bt.S;
     const strong = Math.random() < (E.boss ? .3 : .2);
-    const me = { dmg: S.dmg, spd: S.spd, arm: S.arm * (bt.armT ? 2 : 1) };
+    const me = { dmg: S.dmg, spd: S.spd, arm: S.arm * (bt.armT ? 2 : 1), dodgeAdd: state.species === 'kvaksha' ? .15 : 0 };
     const r = hitCalc(E, me, strong ? 1.5 : 1);
     if (bt.armT) bt.armT--;
     if (r.miss) { bPop('m', 'мимо', 'miss'); bLog('💨 Жаба увернулась!'); return; }
     let d = r.dmg;
     if (bt.defend) d = Math.max(1, Math.round(d * .4));
+    if (state.species === 'aga') d = Math.max(1, Math.round(d * .88));   // толстая шкура
     state.hp = Math.max(0, state.hp - d);
     bPop('m', '−' + d + (r.crit ? '!' : ''));
     haptic.warn();
-    bLog(`${E.e} ${strong ? 'Сильный удар' : 'Удар'}: −${d}${r.crit ? ' (крит!)' : ''}${bt.defend ? ' 🛡️' : ''}`);
+    const bit = state.species === 'drevolaz' && Math.random() < .25;   // укусил ядовитую — отравился
+    if (bit) addPoison(1);
+    bLog(`${E.e} ${strong ? 'Сильный удар' : 'Удар'}: −${d}${r.crit ? ' (крит!)' : ''}${bt.defend ? ' 🛡️' : ''}${bit ? ' — и отравился ☠️' : ''}`);
   }
   const bDone = () => bt.ehp <= 0 || state.hp <= 0;
   async function bAct(kind) {
@@ -2005,9 +2022,9 @@
       await sleep(650);
       if (bt !== me) return;   // бой закрыли
     }
-    if (!bDone() && bt.poison) {
-      const p = Math.max(1, Math.round(bt.S.dmg * .5));
-      bt.ehp -= p; bt.poison--; bPop('e', '☠️−' + p); bLog(`☠️ Яд: −${p}`);
+    if (!bDone() && bt.poison) {   // слои яда не проходят до конца боя
+      const p = poisonTick();
+      bt.ehp -= p; bPop('e', '☠️−' + p); bLog(`☠️ Яд ×${bt.poison}: −${p}`);
       bRender(); await sleep(500);
       if (bt !== me) return;
     }
@@ -2113,7 +2130,7 @@
     dash:   { name: 'Рывок',          text: 'Удар в 1,7 раза сильнее' },
     puff:   { name: 'Раздуться',      text: 'Броня ×2 на 3 удара врага и +15% здоровья' },
     double: { name: 'Двойной удар',   text: 'Два удара подряд' },
-    poison: { name: 'Яд',             text: 'Удар и яд: 3 хода враг теряет здоровье, броня не спасает' },
+    poison: { name: 'Яд',             text: 'Удар и сразу 3 слоя яда' },
     chomp:  { name: 'Пасть пакмана',  text: 'Укус в 2,3 раза сильнее, сквозь броню' },
   };
   const statLine = m => Object.keys(m).filter(k => m[k] !== 1)
@@ -2129,6 +2146,7 @@
     const arena = state.arena || 0;
     openSheet('📊 Характеристики', lvl,
       `<div class="stat-grid">${['hp', 'dmg', 'spd', 'arm'].map(box).join('')}</div>
+       ${state.species ? `<div class="lb-me">🌟 <b style="font-size:15px">${SPECIES[state.species].passive.name}</b> — свойство вида: ${SPECIES[state.species].passive.text.toLowerCase()}.</div>` : ''}
        <div class="lb-me">✨ <b style="font-size:15px">${sp.name}</b> — спецприём в бою: ${sp.text.toLowerCase()}.</div>
        <div class="lb-me">Характеристики растут с каждой стадией и уровнем${state.species ? '' : ', а вид даст свои бонусы'}.<br>
          ${HATS[state.hat] || WEAPONS[state.weapon] ? `Снаряжение: ${[[state.hat, HATS[state.hat]], [state.weapon, WEAPONS[state.weapon]]].filter(x => x[1]).map(([id, g]) => `${gIco(id, g)} ${g.name} (${bonusText(g.bonus)})`).join(', ')}<br>` : ''}
@@ -2139,7 +2157,9 @@
     const opts = Object.entries(SPECIES).map(([id, s]) => `
       <div class="opt" data-id="${id}">
         <img src="${photoUrl(BOOK[id].file, 360)}" alt="${s.name}">
-        <div class="txt"><b>${s.name}</b><i>${s.latin}</i><span class="chip">${s.trait}</span><p>${s.bonus}</p><p style="font-weight:700">${statLine(s.stats)}</p></div>
+        <div class="txt"><b>${s.name}</b><i>${s.latin}</i><span class="chip">${s.trait}</span><p>${s.bonus}</p><p style="font-weight:700">${statLine(s.stats)}</p>
+          <p>🌟 <b>${s.passive.name}:</b> ${s.passive.text.charAt(0).toLowerCase() + s.passive.text.slice(1)}</p>
+          <p>✨ <b>${SPECIALS[s.special].name}:</b> ${SPECIALS[s.special].text.toLowerCase()}</p></div>
       </div>`).join('');
     const credits = Object.keys(SPECIES).map(id => `${BOOK[id].author} (${BOOK[id].lic})`).join(', ');
     openSheet('✨ Кем ты станешь?', 'Твоя жаба выросла. Выбор навсегда!',
