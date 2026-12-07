@@ -8,7 +8,7 @@
 <script>
   // Версия игры. При каждом обновлении менять и здесь, и в version.txt — тогда игра сама
   // заметит, что в Telegram открыта старая сохранённая копия, и перезагрузится на новую.
-  window.BUILD = '2026-12-08.2';
+  window.BUILD = '2026-12-08.3';
   (function () {
     try {
       fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -292,11 +292,19 @@
   /* ---------- Карта ---------- */
   .map { position: fixed; inset: 0; z-index: 19; display: none; flex-direction: column; gap: 10px; max-width: 520px; margin: 0 auto;
     padding: calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
-    background: linear-gradient(#a9dcff 0%, #cdeeb0 16%, #9fd57a 45%, #78bf5a); color: #1d2b1a; }
+    color: #1d2b1a; background-color: #86c75c;   /* трава, вид сверху */
+    background-image: radial-gradient(rgba(40,105,30,.28) 1.2px, transparent 1.8px), radial-gradient(rgba(255,255,255,.16) 1px, transparent 1.6px);
+    background-size: 15px 15px, 23px 23px; background-position: 0 0, 7px 11px; }
   .map.open { display: flex; }
-  .map .b-top b { color: #1d4a1a; }
-  .map.pond { background: linear-gradient(#bfe6ff 0%, #9fdcf3 14%, #63bde0 50%, #3f9cc8); }
-  .map.pond .b-top b { color: #0d3b57; }
+  .map .b-top b { color: #1d4a1a; text-shadow: 0 1px 0 rgba(255,255,255,.4); }
+  .m-ground { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); pointer-events: none; }
+  .m-tree, .m-bush, .m-stone { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; }
+  .m-tree { background: radial-gradient(circle at 36% 34%, #7fcd55 0 18%, #4e9c36 45%, #2f6e24 78%); box-shadow: 7px 9px 0 rgba(20,60,10,.28); }
+  .m-tree::before, .m-tree::after { content: ""; position: absolute; border-radius: 50%; background: inherit; }
+  .m-tree::before { width: 62%; height: 62%; left: -18%; top: 30%; }
+  .m-tree::after { width: 55%; height: 55%; right: -16%; top: 8%; }
+  .m-bush { background: radial-gradient(circle at 38% 35%, #8fd66a 0 20%, #5aa83f 60%, #3f8530); box-shadow: 4px 5px 0 rgba(20,60,10,.25); }
+  .m-stone { background: radial-gradient(circle at 38% 32%, #e3e3dc, #a9a99f 70%); box-shadow: 3px 4px 0 rgba(0,0,0,.18); border-radius: 46% 54% 50% 50%; }
   .m-locs { display: flex; gap: 6px; }
   .m-loc { flex: 1; border: 0; height: 36px; border-radius: 99px; background: rgba(255,255,255,.55); color: #1d2b1a; font-family: inherit;
     font-weight: 800; font-size: 14px; cursor: pointer; }
@@ -1848,8 +1856,14 @@
         { e: '🐢', name: 'Болотная черепаха', f: 1, hp: 60, dmg: 9, spd: 4, arm: 3, boss: true, loot: [['shell', 1], ['potion', 1], ['grow', .3]] },
       ],
       pos: [[22, 88], [62, 81], [81, 64], [42, 54], [20, 35], [55, 12]],
-      deco: [['pad f', 9, 70], ['pad', 88, 88], ['pad', 74, 42], ['pad f', 32, 24], ['pad', 86, 20], ['wave', 12, 12], ['wave', 46, 72],
-             ['wave', 70, 30], ['wave', 30, 92], ['pad', 6, 46]],
+      // вода посередине, берег песком, остров с черепахой наверху; путь — деревянные мостки
+      ground: `<path d="M50 3 C78 1 97 13 96 37 C95 58 99 79 85 92 C71 103 29 101 14 91 C1 81 3 60 5 41 C7 19 22 5 50 3 Z" fill="#e3cf98" stroke="#e3cf98" stroke-width="9" vector-effect="non-scaling-stroke"/>
+               <path d="M50 3 C78 1 97 13 96 37 C95 58 99 79 85 92 C71 103 29 101 14 91 C1 81 3 60 5 41 C7 19 22 5 50 3 Z" fill="url(#mWater)"/>
+               <ellipse cx="55" cy="11" rx="16" ry="7.5" fill="#e3cf98"/><ellipse cx="55" cy="11" rx="12" ry="5" fill="#86c75c"/>`,
+      walk: 'boards',
+      deco: [['pad f', 9, 66], ['pad', 88, 84], ['pad', 70, 40], ['pad f', 33, 26], ['pad', 84, 24], ['pad', 12, 48], ['pad f', 76, 92], ['pad', 46, 70],
+             ['wave', 28, 64], ['wave', 64, 20], ['wave', 60, 56], ['wave', 86, 46], ['wave', 30, 44],
+             ['tree', 2, 2, 54], ['tree', 98, 3, 46], ['tree', 99, 98, 50], ['bush', 2, 98, 30], ['bush', 99, 66, 22], ['stone', 1, 30, 14]],
     },
     meadow: {
       name: 'Луг', ico: '🌼', rw: { c0: 5, ci: 3, x0: 10, xi: 6 },
@@ -1864,7 +1878,14 @@
         { e: '🦅', name: 'Ястреб',         hp: 130, dmg: 17, spd: 12, arm: 5, boss: true, loot: [['feather', 1], ['potion', 1], ['grow', .5]] },
       ],
       pos: [[24, 89], [66, 81], [83, 64], [45, 55], [17, 40], [57, 28], [50, 9]],
-      deco: [['🌼', 8, 70], ['🌸', 90, 86], ['🌼', 74, 46], ['🌷', 30, 25], ['🍄', 88, 30], ['🌸', 10, 14], ['🌼', 38, 72], ['🌷', 72, 12]],
+      // поляна: светлые и тёмные пятна травы, деревья и кусты по краям, грунтовая тропинка
+      ground: `<ellipse cx="30" cy="70" rx="26" ry="14" fill="#fff" opacity=".1"/><ellipse cx="72" cy="36" rx="24" ry="15" fill="#fff" opacity=".09"/>
+               <ellipse cx="80" cy="88" rx="20" ry="10" fill="#2f6e24" opacity=".12"/><ellipse cx="22" cy="22" rx="20" ry="11" fill="#2f6e24" opacity=".1"/>
+               <ellipse cx="91" cy="22" rx="7" ry="4.5" fill="#e3cf98"/><ellipse cx="91" cy="22" rx="5.5" ry="3.2" fill="url(#mWater)"/>`,
+      walk: 'dirt',
+      deco: [['🌼', 8, 72], ['🌸', 92, 84], ['🌼', 72, 46], ['🌷', 33, 24], ['🍄', 34, 64], ['🌼', 40, 78], ['🌸', 70, 12],
+             ['tree', 4, 56, 58], ['tree', 96, 44, 62], ['tree', 6, 8, 52], ['tree', 97, 96, 54], ['tree', 28, 6, 36],
+             ['bush', 70, 66, 30], ['bush', 30, 44, 26], ['bush', 80, 6, 26], ['bush', 4, 92, 30], ['stone', 58, 70, 15], ['stone', 86, 32, 12]],
     },
   };
   const LOC_ORDER = Object.keys(LOCS);
@@ -1907,23 +1928,33 @@
     const Lc = LOCS[mapLoc], EN = Lc.enemies, L = EN.length, P = Lc.pos;
     const n = prog(mapLoc), round = Math.floor(n / L), cur = n % L;
     if (mapSel == null) mapSel = cur;
-    M.el.classList.toggle('pond', mapLoc === 'pond');
     $('mTitle').textContent = `🗺️ ${Lc.name}` + (round ? ` · сложность ${round + 1}` : '');
     $('mLocs').innerHTML = LOC_ORDER.map(id => `<button class="m-loc ${id === mapLoc ? 'sel' : ''} ${locOpen(id) ? '' : 'locked'}" data-loc="${id}">
       ${locOpen(id) ? LOCS[id].ico : '🔒'} ${LOCS[id].name}</button>`).join('');
-    const pond = mapLoc === 'pond';
     const pt = i => P[i].join(',');
     const all = P.map((_, i) => pt(i)).join(' '), done = P.slice(0, cur + 1).map((_, i) => pt(i)).join(' ');
     const [fx, fy] = P[cur];
+    const line = (pts, attrs) => `<polyline points="${pts}" fill="none" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" ${attrs}/>`;
+    const walk = Lc.walk === 'boards'   // мостки: брус по краям и поперечные доски
+      ? line(all, 'stroke="#6e4a28" stroke-width="17"') + line(all, 'stroke="#c99a5f" stroke-width="13" stroke-dasharray="7 2" stroke-linecap="butt"')
+        + (cur ? line(done, 'stroke="#f2d9a6" stroke-width="4" opacity=".9"') : '')
+      : line(all, 'stroke="#b89a62" stroke-width="19" opacity=".55"') + line(all, 'stroke="#dcc48f" stroke-width="15"')
+        + line(all, 'stroke="#c4a771" stroke-width="2" stroke-dasharray="1 7" opacity=".9"')
+        + (cur ? line(done, 'stroke="#a88a55" stroke-width="4" stroke-dasharray="1 6" opacity=".9"') : '');
+    const deco = ([e, x, y, sz]) => {
+      const pos = `left:${x}%;top:${y}%`;
+      if (e === 'tree' || e === 'bush' || e === 'stone') return `<div class="m-${e}" style="${pos};width:${sz}px;height:${sz}px"></div>`;
+      if (e.startsWith('pad')) return `<div class="m-${e}" style="${pos};transform:translate(-50%,-50%) rotate(${(x * 7 + y * 3) % 360}deg)"></div>`;
+      if (e === 'wave') return `<div class="m-wave" style="${pos}"></div>`;
+      return `<div class="m-deco" style="${pos}">${e}</div>`;
+    };
     $('mField').innerHTML = `
-      <svg class="m-path" viewBox="0 0 100 100" preserveAspectRatio="none">
-        <polyline points="${all}" fill="none" stroke="${pond ? '#e6f6ff' : '#e9d9a8'}" stroke-opacity="${pond ? .45 : 1}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-        <polyline points="${all}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity=".7"/>
-        ${cur ? `<polyline points="${done}" fill="none" stroke="${pond ? '#ffffff' : '#c9b57a'}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : ''}
-      </svg>
-      ${Lc.deco.map(([e, x, y]) => e.startsWith('pad') || e === 'wave'
-        ? `<div class="m-${e.replace('pad f', 'pad f')}" style="left:${x}%;top:${y}%;${e.startsWith('pad') ? `transform:translate(-50%,-50%) rotate(${(x * 7 + y * 3) % 360}deg)` : ''}"></div>`
-        : `<div class="m-deco" style="left:${x}%;top:${y}%">${e}</div>`).join('')}
+      <svg class="m-ground" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs><radialGradient id="mWater" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#7fd0ee"/><stop offset=".7" stop-color="#4fb0d8"/><stop offset="1" stop-color="#3a96c4"/></radialGradient></defs>
+        ${Lc.ground}</svg>
+      ${Lc.deco.filter(d => !['tree', 'bush'].includes(d[0])).map(deco).join('')}
+      <svg class="m-path" viewBox="0 0 100 100" preserveAspectRatio="none">${walk}</svg>
+      ${Lc.deco.filter(d => ['tree', 'bush'].includes(d[0])).map(deco).join('')}
       ${EN.map((E, i) => `<button class="m-node ${i < cur ? 'done' : i === cur ? 'next' : 'locked'} ${E.boss ? 'boss' : ''} ${i === mapSel ? 'sel' : ''}"
           data-m="${i}" style="left:${P[i][0]}%;top:${P[i][1]}%">${E.e}${E.boss ? '<b>БОСС</b>' : ''}</button>`).join('')}
       <img class="m-frog" src="${frogSpriteUrl()}" alt="" style="left:${fx}%;top:${fy}%">`;
